@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import api from '../api/client'
 
 type Turma = { id: string; escolaId: string; escola: string; turma: string; turno: string; professores: string[]; situacao: string; podeAbrir: boolean; podeEditar: boolean }
-type Aluno = { id: string; nome: string; respostas: Record<string, number> }
+type Aluno = { id: string; nome: string; respostas: Record<string, number>; observacao: string }
 const questoes = [
   { id: 'desenho', titulo: '1 - Desenho', opcoes: ['Representou formas gráficas', 'Representou formas gráficas parcialmente', 'Não representou nem uma forma'] },
   { id: 'rima', titulo: '2 - Rima', opcoes: ['Identifica as rimas', 'Identifica as rimas parcialmente', 'Não identifica'] },
@@ -26,6 +26,7 @@ export default function AvaliacaoFormulario({ aplicador, onVoltar }: { aplicador
   const [alunos, setAlunos] = useState<Aluno[]>([])
   const [aluno, setAluno] = useState<Aluno | null>(null)
   const [respostas, setRespostas] = useState<Record<string, number>>({})
+  const [observacao, setObservacao] = useState('')
   const [erro, setErro] = useState('')
   const [mensagem, setMensagem] = useState('')
   const [ocupado, setOcupado] = useState(false)
@@ -70,8 +71,8 @@ export default function AvaliacaoFormulario({ aplicador, onVoltar }: { aplicador
     if (!turma || !aluno) return
     setErro(''); setOcupado(true)
     try {
-      const resultado = await api.put(`/avaliacao-final/formulario/turmas/${turma.id}/alunos/${aluno.id}`, { ano, respostas })
-      setAlunos(lista => lista.map(item => item.id === aluno.id ? { ...item, respostas } : item))
+      const resultado = await api.put(`/avaliacao-final/formulario/turmas/${turma.id}/alunos/${aluno.id}`, { ano, respostas, observacao })
+      setAlunos(lista => lista.map(item => item.id === aluno.id ? { ...item, respostas, observacao } : item))
       setAluno(null); setMensagem(resultado.data.completo ? 'Avaliação concluída.' : 'Rascunho salvo.')
     } catch (err: any) { setErro(err.response?.data?.error || 'Não foi possível salvar.') }
     finally { setOcupado(false) }
@@ -96,13 +97,18 @@ export default function AvaliacaoFormulario({ aplicador, onVoltar }: { aplicador
     {turma && !aluno && <><button onClick={carregarTurmas}>Voltar às turmas</button><h2>{turma.escola} · {turma.turma}</h2>
       <p>Confira a relação de alunos e a turma antes de registrar respostas.</p>
       {alunos.map(item => <div className="auth-card" style={{ marginBottom: 12 }} key={item.id}>
-        <strong>{item.nome}</strong><p>{Object.keys(item.respostas).length === 7 ? 'Concluído' : Object.keys(item.respostas).length ? 'Rascunho' : 'Não iniciado'}</p>
-        <button className="primary-btn" onClick={() => { setAluno(item); setRespostas({ ...item.respostas }); setMensagem('') }}>Abrir formulário</button>
+        <strong>{item.nome}</strong><p>{Object.keys(item.respostas).length === 7 ? 'Concluído' : Object.keys(item.respostas).length || item.observacao ? 'Rascunho' : 'Não iniciado'}</p>
+        <button className="primary-btn" onClick={() => { setAluno(item); setRespostas({ ...item.respostas }); setObservacao(item.observacao || ''); setMensagem('') }}>Abrir formulário</button>
       </div>)}{!alunos.length && <p>Nenhum aluno vinculado a esta turma.</p>}</>}
     {aluno && <><button onClick={() => setAluno(null)}>Voltar aos alunos</button><h2>{aluno.nome}</h2><p>{turma?.podeEditar ? 'Responda todas as questões ou salve um rascunho.' : 'Consulta das respostas.'}</p>
       {questoes.map(questao => <fieldset className="auth-card" style={{ marginBottom: 14 }} key={questao.id}>
         <legend>{questao.titulo}</legend>{questao.opcoes.map((opcao, indice) => <label key={opcao} style={{ display: 'block', padding: 6 }}>
           <input type="radio" name={questao.id} checked={respostas[questao.id] === indice} disabled={!turma?.podeEditar} onChange={() => setRespostas({ ...respostas, [questao.id]: indice })} style={{ width: 'auto', marginRight: 8 }} />{opcao}</label>)}
-      </fieldset>)}{turma?.podeEditar && <button className="primary-btn" disabled={ocupado} onClick={salvar}>Salvar</button>}</>}
+      </fieldset>)}
+      <div className="auth-card" style={{ marginBottom: 14 }}>
+        <label htmlFor="observacao-avaliacao">Observação sobre a avaliação (opcional)</label>
+        <textarea id="observacao-avaliacao" value={observacao} onChange={event => setObservacao(event.target.value)} readOnly={!turma?.podeEditar} maxLength={4000} rows={4} style={{ display: 'block', width: '100%' }} />
+      </div>
+      {turma?.podeEditar && <button className="primary-btn" disabled={ocupado} onClick={salvar}>Salvar</button>}</>}
   </section>
 }

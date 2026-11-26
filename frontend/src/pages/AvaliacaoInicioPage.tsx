@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import api from '../api/client'
 import { clearSession } from '../session'
@@ -23,10 +23,28 @@ export default function AvaliacaoInicioPage() {
   const [dados, setDados] = useState<{ nome: string; perfis: Acesso[] } | null>(null)
   const [erro, setErro] = useState('')
   const [pagina, setPagina] = useState<Pagina>('inicio')
+  const historico = useRef<Pagina[]>([])
+  const visitadas = useRef<Set<Pagina>>(new Set(['inicio']))
   const [recolhido, setRecolhido] = useState(() => localStorage.getItem('menuAvaliacaoRecolhido') === 'true')
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 900px)').matches)
   const [aberto, setAberto] = useState(false)
   const navigate = useNavigate()
+
+  function abrirPagina(proxima: Pagina) {
+    if (proxima !== pagina) {
+      historico.current.push(pagina)
+      visitadas.current.add(proxima)
+      setPagina(proxima)
+    }
+    setAberto(false)
+  }
+
+  function voltarPagina() {
+    const anterior = historico.current.pop()
+    if (anterior) setPagina(anterior)
+    else if (pagina !== 'inicio') setPagina('inicio')
+    else navigate('/login?projeto=avaliacao')
+  }
 
   useEffect(() => {
     api.get('/avaliacao-final/me').then(res => setDados(res.data))
@@ -56,7 +74,7 @@ export default function AvaliacaoInicioPage() {
       <div className="pif-brand"><span className="pif-label">Acompanhamento final<small>SEMECEL • Rondonópolis</small></span>
         {mobile && <button type="button" onClick={() => setAberto(false)} aria-label="Fechar menu">×</button>}</div>
       {!mobile && <button type="button" className="pif-toggle" onClick={() => setRecolhido(!recolhido)} aria-label={compacto ? 'Expandir menu' : 'Recolher menu'}><Icone nome={compacto ? 'expandir' : 'recolher'} /><span className="pif-label">Recolher menu</span></button>}
-      <nav className="pif-nav" aria-label="Páginas da Avaliação">{botoes.map(item => <button key={item.id} type="button" className={`pif-menu-link${pagina === item.id ? ' pif-ativo' : ''}`} style={{ width: '100%', border: 0, backgroundColor: pagina === item.id ? undefined : 'transparent', textAlign: 'left' }} aria-current={pagina === item.id ? 'page' : undefined} title={item.nome} onClick={() => { setPagina(item.id); setAberto(false) }}><Icone nome={item.id} /><span className="pif-label">{item.nome}</span></button>)}</nav>
+      <nav className="pif-nav" aria-label="Páginas da Avaliação">{botoes.map(item => <button key={item.id} type="button" className={`pif-menu-link${pagina === item.id ? ' pif-ativo' : ''}`} style={{ width: '100%', border: 0, backgroundColor: pagina === item.id ? undefined : 'transparent', textAlign: 'left' }} aria-current={pagina === item.id ? 'page' : undefined} title={item.nome} onClick={() => abrirPagina(item.id)}><Icone nome={item.id} /><span className="pif-label">{item.nome}</span></button>)}</nav>
       <div className="pif-menu-footer"><div className="pif-label pif-usuario"><strong>{dados?.nome}</strong><small>{perfil}</small></div>
         <button type="button" className="pif-menu-link" style={{ width: '100%', border: 0, background: 'transparent' }} title="Sair" onClick={() => { clearSession(); navigate('/login') }}><Icone nome="sair" /><span className="pif-label">Sair</span></button></div>
     </aside>
@@ -64,9 +82,9 @@ export default function AvaliacaoInicioPage() {
       <main id="conteudo-avaliacao" tabIndex={-1}>
         {erro && <p role="alert" style={{ padding: 24 }}>{erro}</p>}
         {!erro && !dados && <p style={{ padding: 24 }}>Verificando acesso...</p>}
-        {dados && pagina === 'inicio' && <section style={{ padding: 30 }}><button type="button" onClick={() => navigate('/login?projeto=avaliacao')}>Voltar</button><h1>Acompanhamento final</h1><h2>Bem-vindo, {dados.nome}</h2><p>Avaliação final do 5º Agrupamento.</p></section>}
-        {dados && pagina === 'cadastros' && superadmin && <SuperadminPage avaliacao onVoltar={() => setPagina('inicio')} />}
-        {dados && pagina === 'formulario' && (superadmin || aplicador || coordenador || professor) && <AvaliacaoFormulario aplicador={aplicador} onVoltar={() => setPagina('inicio')} />}
+        {dados && pagina === 'inicio' && <section style={{ padding: 30 }}><button type="button" onClick={voltarPagina}>Voltar</button><h1>Acompanhamento final</h1><h2>Bem-vindo, {dados.nome}</h2><p>Avaliação final do 5º Agrupamento.</p></section>}
+        {dados && visitadas.current.has('cadastros') && superadmin && <div hidden={pagina !== 'cadastros'}><SuperadminPage avaliacao onVoltar={voltarPagina} /></div>}
+        {dados && visitadas.current.has('formulario') && (superadmin || aplicador || coordenador || professor) && <div hidden={pagina !== 'formulario'}><AvaliacaoFormulario aplicador={aplicador} onVoltar={voltarPagina} /></div>}
       </main>
     </div>
   </div>

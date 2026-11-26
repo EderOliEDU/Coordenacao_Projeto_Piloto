@@ -65,6 +65,7 @@ export default function LoginPage() {
         <div className="auth-panel-inner">
           {!avaliacao && <img className="login-project-logo" src="/logo_instrucao_fonica.svg" alt="Projeto Instrução Fônica" />}
           <div className="auth-card">
+          <Link to="/login">← Voltar à escolha do projeto</Link>
           <p className="eyebrow">Prefeitura Municipal de Rondonópolis</p>
           <h2>Acesso ao sistema</h2>
           <p>{avaliacao ? 'Acompanhamento final' : 'Projeto Instrução Fônica'}</p>

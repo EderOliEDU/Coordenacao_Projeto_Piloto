@@ -29,6 +29,7 @@ function Icone({ nome }: { nome: string }) {
 
 export default function AppLayout() {
   const location = useLocation()
+  const navigate = useNavigate()
   const [recolhido, setRecolhido] = useState(() => localStorage.getItem('menuRecolhido') === 'true')
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 900px)').matches)
   const [aberto, setAberto] = useState(false)
@@ -108,7 +109,7 @@ export default function AppLayout() {
     <div className="pif-corpo"><header className="pif-header">
       {mobile && <button ref={abrirRef} type="button" aria-label="Abrir menu" aria-controls="menu-lateral" aria-expanded={aberto} onClick={() => setAberto(true)}><Icone nome="menu" /></button>}
       <span>{atual?.nome || 'Projeto Instrução Fônica'}</span><small>{perfil}</small>
-    </header><main id="conteudo-principal" tabIndex={-1}><EtapaContexto pathname={location.pathname} />{permissoes.superadmin === true && <AlertaArmazenamento />}<Outlet /></main></div>
+    </header><main id="conteudo-principal" tabIndex={-1}><button type="button" className="secondary-btn" onClick={() => window.history.state?.idx > 0 ? navigate(-1) : navigate(location.pathname === '/inicio' ? '/login?projeto=fonica' : '/inicio')}>← Voltar à página anterior</button><EtapaContexto pathname={location.pathname} />{permissoes.superadmin === true && <AlertaArmazenamento />}<Outlet /></main></div>
   </div>
 }
 

@@ -126,7 +126,8 @@ router.get('/formulario/turmas/:id/alunos', rotaAsync(async (req: AuthRequest, r
   const ano = anoFormulario(req.query.ano), turma = Number(req.params.id)
   if (!ano || !Number.isSafeInteger(turma) || turma <= 0) return res.status(400).json({ error: 'Ano ou turma inválidos.' })
   if (!await podeConsultarTurma(getAuthenticatedCpf(req), ano, turma)) return res.status(403).json({ error: 'Turma não atribuída a você.' })
-  const resultado = await getPgPool().query(`SELECT a.id_aluno::text AS id,a.nome,COALESCE(r.respostas,'{}'::jsonb) AS respostas
+  const resultado = await getPgPool().query(`SELECT a.id_aluno::text AS id,a.nome,COALESCE(r.respostas,'{}'::jsonb) - 'observacao' AS respostas,
+    COALESCE(r.respostas->>'observacao','') AS observacao
     FROM public.enturmacao_aluno ea JOIN public.alunos a ON a.id_aluno=ea.id_aluno
     JOIN public.turmas t ON t.id_turma=ea.id_turma JOIN public.etapas et ON et.id_etapa=t.id_etapa
     LEFT JOIN public.avaliacao_final_respostas r ON r.ano=$1 AND r.id_turma=ea.id_turma AND r.id_aluno=ea.id_aluno
@@ -137,15 +138,17 @@ router.get('/formulario/turmas/:id/alunos', rotaAsync(async (req: AuthRequest, r
 router.put('/formulario/turmas/:id/alunos/:aluno', rotaAsync(async (req: AuthRequest, res: Response) => {
   const ano = anoFormulario(req.body?.ano), turma = Number(req.params.id), aluno = Number(req.params.aluno), respostas = req.body?.respostas
   if (!ano || !Number.isSafeInteger(turma) || turma <= 0 || !Number.isSafeInteger(aluno) || aluno <= 0 || !respostas || typeof respostas !== 'object' || Array.isArray(respostas)) return res.status(400).json({ error: 'Dados inválidos.' })
+  const observacao = req.body?.observacao
+  if (observacao !== undefined && (typeof observacao !== 'string' || observacao.length > 4000)) return res.status(400).json({ error: 'A observação deve ter no máximo 4000 caracteres.' })
   if (Object.entries(respostas).some(([chave, valor]) => !Object.prototype.hasOwnProperty.call(limitesRespostas, chave) || !Number.isInteger(valor) || Number(valor) < 0 || Number(valor) >= limitesRespostas[chave])) return res.status(400).json({ error: 'Resposta inválida.' })
   const cpf = getAuthenticatedCpf(req)
   if (!await podeUsarTurma(cpf, ano, turma)) return res.status(403).json({ error: 'Turma não atribuída a você.' })
   const resultado = await getPgPool().query(`INSERT INTO public.avaliacao_final_respostas(ano,id_turma,id_aluno,respostas,atualizado_por)
-    SELECT $1,ea.id_turma,ea.id_aluno,$4::jsonb,$5 FROM public.enturmacao_aluno ea
+    SELECT $1,ea.id_turma,ea.id_aluno,$4::jsonb || CASE WHEN $6::text IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('observacao',$6::text) END,$5 FROM public.enturmacao_aluno ea
     JOIN public.turmas t ON t.id_turma=ea.id_turma JOIN public.etapas et ON et.id_etapa=t.id_etapa
     WHERE ea.id_turma=$2 AND ea.id_aluno=$3 AND trim(et.descricao)='5º Agrupamento'
-    ON CONFLICT (ano,id_turma,id_aluno) DO UPDATE SET respostas=EXCLUDED.respostas,atualizado_por=EXCLUDED.atualizado_por,atualizado_em=now()
-    RETURNING id_aluno`, [ano,turma,aluno,JSON.stringify(respostas),cpf])
+    ON CONFLICT (ano,id_turma,id_aluno) DO UPDATE SET respostas=EXCLUDED.respostas || CASE WHEN $6::text IS NULL AND avaliacao_final_respostas.respostas ? 'observacao' THEN jsonb_build_object('observacao',avaliacao_final_respostas.respostas->'observacao') ELSE '{}'::jsonb END,atualizado_por=EXCLUDED.atualizado_por,atualizado_em=now()
+    RETURNING id_aluno`, [ano,turma,aluno,JSON.stringify(respostas),cpf,observacao ?? null])
   if (!resultado.rowCount) return res.status(404).json({ error: 'Aluno não encontrado nesta turma.' })
   return res.json({ ok: true, completo: Object.keys(respostas).length === Object.keys(limitesRespostas).length })
 }))
