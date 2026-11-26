@@ -15,6 +15,10 @@ SELECT indexname, indexdef FROM pg_indexes
 WHERE schemaname='public' AND tablename='usuarios_acessos' ORDER BY indexname;
 SELECT to_regclass('public.avaliacao_final_responsaveis') AS responsaveis,
        to_regclass('public.avaliacao_final_respostas') AS respostas;
+SELECT grantee, table_name, privilege_type FROM information_schema.role_table_grants
+WHERE table_schema='public' AND table_name IN ('usuarios_acessos','avaliacao_final_responsaveis','avaliacao_final_respostas')
+ORDER BY table_name,grantee,privilege_type;
+SELECT usename, application_name, count(*) FROM pg_stat_activity WHERE datname=current_database() GROUP BY usename,application_name ORDER BY usename,application_name;
 SELECT perfil, ativo, (id_escola IS NULL) AS sem_escola, count(*)
 FROM public.usuarios_acessos GROUP BY perfil, ativo, (id_escola IS NULL) ORDER BY perfil, ativo, sem_escola;
 SELECT o.codigo, o.ativo, count(r.id_resposta) AS respostas
