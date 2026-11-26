@@ -45,7 +45,10 @@ rollback() {
   trap - ERR
   if [[ $SOURCE_CHANGED -eq 1 ]]; then
     echo 'Restaurando código e imagens anteriores; banco e áudios preservados.'
-    git restore --source="$BEFORE" --staged --worktree -- backend frontend docs scripts || true
+    if [[ "$(git rev-parse HEAD)" == "$EXPECTED" ]]; then
+      git update-ref HEAD "$BEFORE" "$EXPECTED" || echo 'Falha ao restaurar a referência Git anterior.'
+    fi
+    git restore --source="$BEFORE" --staged --worktree -- . || echo 'Falha ao restaurar os arquivos versionados.'
     cp -p "$BACKUP/nginx.prod.override.conf" nginx.prod.override.conf
     docker compose -f compose.yml -f compose.override.yml -f "$BACKUP/rollback.compose.json" --profile prod up -d --no-deps --no-build --pull never backend-prod frontend-prod || true
   fi
