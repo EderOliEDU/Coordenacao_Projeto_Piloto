@@ -67,7 +67,7 @@ test('liberação de reservas: autorização, preservação de registros e atual
     const { registerSession } = require('../dist/services/sessions')
     const sessionId = crypto.randomUUID()
     await registerSession(sessionId, '00000000000', new Date(Date.now()+3600000))
-    const token = (permissoes, sid = sessionId) => jwt.sign({ cpf: '00000000000', permissoes, sid }, process.env.JWT_SECRET, { expiresIn: '1h' })
+    const token = (permissoes, sid = sessionId) => jwt.sign({ cpf: '00000000000', permissoes, sid, projeto: 'PJINSTFONI' }, process.env.JWT_SECRET, { expiresIn: '1h' })
     const superToken = token({ superadmin: true, administrador: true })
     const request = async (id, bearer = superToken) => {
       const response = await fetch(`${url}/aplicador/aplicacoes/${id}/liberar-reserva`, {

@@ -8,6 +8,7 @@ import AplicadorAcompanhamentoPage from './pages/AplicadorAcompanhamentoPage'
 import AplicadorGraficosPage from './pages/AplicadorGraficosPage'
 import TerceiraDashboardPage from './pages/TerceiraDashboardPage'
 import LoginPage from './pages/LoginPage'
+import AvaliacaoInicioPage from './pages/AvaliacaoInicioPage'
 import InicioPage from './pages/InicioPage'
 import AdminPage from './pages/AdminPage'
 import TurmasPage from './pages/TurmasPage'
@@ -116,6 +117,8 @@ const router = createBrowserRouter(createRoutesFromElements(
           path="/cadastrar-senha"
           element={<CadastrarSenhaPage />}
         />
+
+        <Route path="/avaliacao/inicio" element={<RequireAuth><AvaliacaoInicioPage /></RequireAuth>} />
 
         <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
         <Route path="/admin/cronograma/fotos" element={<RequireAdministrador><CronogramaFotosAdminPage /></RequireAdministrador>} />

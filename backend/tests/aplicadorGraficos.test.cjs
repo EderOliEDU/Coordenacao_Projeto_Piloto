@@ -22,7 +22,7 @@ test('API exige autenticação e administrador e valida filtros antes da consult
   const app = express(); app.use('/api/superadmin', require('../dist/routes/superadmin').default)
   const server = await new Promise(resolve => { const s = app.listen(0, '127.0.0.1', () => resolve(s)) })
   const get = (query = '', perms) => fetch(`http://127.0.0.1:${server.address().port}/api/superadmin/aplicador/graficos${query}`, {
-    headers: perms ? { Authorization: `Bearer ${jwt.sign({ cpf: '00000000000', sid: 'test', permissoes: perms }, process.env.JWT_SECRET)}` } : {} })
+    headers: perms ? { Authorization: `Bearer ${jwt.sign({ cpf: '00000000000', sid: 'test', projeto: 'PJINSTFONI', permissoes: perms }, process.env.JWT_SECRET)}` } : {} })
   try {
     assert.equal((await get()).status, 401)
     for (const perms of [{ aplicador: true }, { resultados: true }, { coordenador: true }]) assert.equal((await get('', perms)).status, 403)
@@ -36,9 +36,9 @@ test('API exige autenticação e administrador e valida filtros antes da consult
     assert.deepEqual((await res.json()).filtros, { faseId: 3, escolaId: 7, versao: 1 })
     const url = `http://127.0.0.1:${server.address().port}/api/superadmin/aplicador/relatorio-terceira`
     assert.equal((await fetch(url)).status, 401)
-    const headers = { Authorization: `Bearer ${jwt.sign({ cpf: '00000000000', sid: 'test', permissoes: { aplicador: true } }, process.env.JWT_SECRET)}` }
+    const headers = { Authorization: `Bearer ${jwt.sign({ cpf: '00000000000', sid: 'test', projeto: 'PJINSTFONI', permissoes: { aplicador: true } }, process.env.JWT_SECRET)}` }
     assert.equal((await fetch(url, { headers })).status, 403)
-    headers.Authorization = `Bearer ${jwt.sign({ cpf: '00000000000', sid: 'test', permissoes: { administrador: true } }, process.env.JWT_SECRET)}`
+    headers.Authorization = `Bearer ${jwt.sign({ cpf: '00000000000', sid: 'test', projeto: 'PJINSTFONI', permissoes: { administrador: true } }, process.env.JWT_SECRET)}`
     for (const q of ['?faseId=1', '?versao=1', '?escolaId=0', '?escolaId=1&escolaId=2', '?turmaId=1', '?escolaId=7&turmaId=-1']) assert.equal((await fetch(url + q, { headers })).status, 400)
     const rr = await fetch(url + '?escolaId=7&turmaId=8', { headers })
     assert.equal(rr.status, 200); const result = await rr.json(); assert.equal(result.escolaId, 7); assert.equal(result.turmaId, 8)

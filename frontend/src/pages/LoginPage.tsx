@@ -1,5 +1,5 @@
-import { useState, FormEvent } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useRef, useState, FormEvent } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import api from '../api/client'
 import { startSession } from '../session'
 
@@ -10,24 +10,40 @@ export default function LoginPage() {
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(false)
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const projeto = searchParams.get('projeto')
+  const avaliacao = projeto === 'avaliacao'
+  const fonica = projeto === 'fonica'
+  const projetoAtual = useRef(projeto)
+  projetoAtual.current = projeto
+
+  useEffect(() => {
+    setLogin('')
+    setPassword('')
+    setError('')
+    setMessage('')
+  }, [projeto])
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
+    if ((!fonica && !avaliacao) || loading) return
+    const projetoSelecionado = projeto
     setError('')
     setMessage('')
     setLoading(true)
 
     try {
-      const { data } = await api.post('/auth/login', { login, password })
+      const { data } = await api.post('/auth/login', { login, password, projeto: avaliacao ? 'PJAVAFINAL' : 'PJINSTFONI' })
+      if (projetoAtual.current !== projetoSelecionado) return
       if (data.ok && data.message && !data.token) {
         setMessage(data.message)
         return
       }
 
       startSession(data)
-      navigate('/inicio')
+      navigate(avaliacao ? '/avaliacao/inicio' : '/inicio')
     } catch (err: any) {
-      setError(err.response?.data?.error || 'Erro ao autenticar')
+      if (projetoAtual.current === projetoSelecionado) setError(err.response?.data?.error || 'Erro ao autenticar')
     } finally {
       setLoading(false)
     }
@@ -37,16 +53,21 @@ export default function LoginPage() {
     <main className="auth-shell">
       <section className="auth-brand">
         <img className="brand-mark" src="/semecel_logo_horizontal_fundo_branco.png" alt="Prefeitura de Rondonópolis e SEMECEL" />
-        <h1>Projeto Instrução Fônica</h1>
         <p>Ambiente de acompanhamento pedagógico da Educação Infantil na rede municipal de Rondonópolis.</p>
+        <nav aria-label="Projetos" style={{ display: 'grid', gap: 12, marginTop: 26 }}>
+          <Link to="/login?projeto=fonica" aria-current={fonica ? 'page' : undefined} style={{ color: 'white', fontSize: 28, fontWeight: 700 }}>Projeto Instrução Fônica</Link>
+          <Link to="/login?projeto=avaliacao" aria-current={avaliacao ? 'page' : undefined} style={{ color: 'white', fontSize: 28, fontWeight: 700 }}>Acompanhamento final</Link>
+        </nav>
+        {!fonica && !avaliacao && <p>Selecione o projeto para acessar o sistema.</p>}
       </section>
 
-      <section className="auth-panel">
+      {(fonica || avaliacao) && <section className="auth-panel">
         <div className="auth-panel-inner">
-          <img className="login-project-logo" src="/logo_instrucao_fonica.svg" alt="Projeto Instrucao Fonica" />
+          {!avaliacao && <img className="login-project-logo" src="/logo_instrucao_fonica.svg" alt="Projeto Instrução Fônica" />}
           <div className="auth-card">
           <p className="eyebrow">Prefeitura Municipal de Rondonópolis</p>
           <h2>Acesso ao sistema</h2>
+          <p>{avaliacao ? 'Acompanhamento final' : 'Projeto Instrução Fônica'}</p>
           <p className="hint">Informe o CPF somente com números. No primeiro acesso, deixe a senha em branco para receber o link de cadastro no e-mail corporativo.</p>
 
           <form onSubmit={handleSubmit}>
@@ -81,7 +102,7 @@ export default function LoginPage() {
           </form>
           </div>
         </div>
-      </section>
+      </section>}
       <img className="dev-signature" src="/semecel_ti_tecnologia_ajustada_editavel.svg" alt="Desenvolvimento SEMECEL TI" />
     </main>
   )

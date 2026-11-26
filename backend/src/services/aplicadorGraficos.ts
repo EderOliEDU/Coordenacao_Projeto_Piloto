@@ -3,7 +3,7 @@ import { getPgPool } from './pgPool'
 import { classificarTurmas } from './classificacaoTurmas'
 import { calcularIndiceQ1Q5, referenciasGlobaisQ1Q5, PadraoQ1Q5 } from './indiceTarefasQ1Q5'
 
-export interface FiltrosGraficosAplicador { faseId?: number; escolaId?: number; turmaId?: number; versao?: number; unicaConcluidaPorAluno?: boolean }
+export interface FiltrosGraficosAplicador { faseId?: number; escolaId?: number; turmaId?: number; versao?: number; unicaConcluidaPorAluno?: boolean; incluirPendenciasIndice?: boolean }
 
 /** Um snapshot por resposta; somente agregados saem desta consulta. */
 export async function carregarGraficosAplicador(filtros: FiltrosGraficosAplicador) {
@@ -204,14 +204,14 @@ export async function carregarGraficosAplicador(filtros: FiltrosGraficosAplicado
 
     // V2: cohort comum Q1–Q9; somente médias anônimas por turma saem na resposta.
     const escoresAlfabeticos = filtros.unicaConcluidaPorAluno ? await queryGlobal(`
-      SELECT a.id_turma,b.q1,v.q2,b.q3,b.q4,b.q5,b.q6,b.q7,b.q8,l.q9
+      SELECT a.id_turma,a.id_aluno,a.id_aplicacao,b.q1,v.q2,b.q3,b.q4,b.q5,b.q6,b.q7,b.q8,l.q9
       FROM base a
       LEFT JOIN LATERAL (SELECT CASE WHEN count(*) FILTER(WHERE p.codigo='RIMAS')=1 THEN max(CASE WHEN p.codigo='RIMAS' THEN CASE o.codigo WHEN 'SIM' THEN 100 WHEN 'NAO' THEN 0 END END) END AS q1,
 CASE WHEN count(*) FILTER(WHERE p.codigo='CONSCIENCIA_PALAVRAS')=1 THEN max(CASE WHEN p.codigo='CONSCIENCIA_PALAVRAS' THEN CASE o.codigo WHEN 'SIM' THEN 100 WHEN 'NAO' THEN 0 END END) END AS q3,
 CASE WHEN count(*) FILTER(WHERE p.codigo='CONSCIENCIA_SILABICA')=1 THEN max(CASE WHEN p.codigo='CONSCIENCIA_SILABICA' THEN CASE o.codigo WHEN 'SIM' THEN 100 WHEN 'NAO' THEN 0 END END) END AS q4,
 CASE WHEN count(*) FILTER(WHERE p.codigo='RELACAO_LETRA_SOM')=1 THEN max(CASE WHEN p.codigo='RELACAO_LETRA_SOM' THEN CASE o.codigo WHEN 'SIM' THEN 100 WHEN 'NAO' THEN 0 END END) END AS q5,
 CASE WHEN count(*) FILTER(WHERE p.codigo='LETRAS_NUMEROS')=1 THEN max(CASE WHEN p.codigo='LETRAS_NUMEROS' THEN CASE o.codigo WHEN 'SIM' THEN 100 WHEN 'NAO' THEN 0 END END) END AS q6,
-CASE WHEN count(*) FILTER(WHERE p.codigo='ESCRITA_NOME')=1 THEN max(CASE WHEN p.codigo='ESCRITA_NOME' THEN CASE WHEN o.codigo='NAO_ESCREVE' THEN 0 WHEN o.codigo IN ('SEM_APOIO','COM_APOIO') AND r.nome_escrito IN ('NOME','NOME_COMPOSTO','NOME_COMPLETO') THEN CASE WHEN o.codigo='SEM_APOIO' AND r.nome_escrito='NOME_COMPLETO' THEN 100 ELSE 0 END END END) END AS q7,
+CASE WHEN count(*) FILTER(WHERE p.codigo='ESCRITA_NOME')=1 THEN max(CASE WHEN p.codigo='ESCRITA_NOME' THEN CASE WHEN o.codigo='NAO_ESCREVE' THEN 0 WHEN o.codigo = 'SEM_APOIO' AND r.nome_escrito IN ('NOME','NOME_COMPOSTO','NOME_COMPLETO') THEN CASE WHEN o.codigo='SEM_APOIO' AND r.nome_escrito='NOME_COMPLETO' THEN 100 ELSE 0 END END END) END AS q7,
 CASE WHEN count(*) FILTER(WHERE p.codigo='NIVEL_ESCRITA')=1 THEN max(CASE WHEN p.codigo='NIVEL_ESCRITA' THEN CASE o.codigo WHEN 'NAO_ESCREVEU' THEN 0 WHEN 'PRE_ALFABETICA' THEN 0 WHEN 'ALFABETICA_PARCIAL' THEN 33 WHEN 'ALFABETICA_COMPLETA' THEN 67 WHEN 'ALFABETICA_CONSOLIDADA' THEN 100 END END) END AS q8
         FROM public.avaliacao_aplicador_respostas r
         JOIN public.avaliacao_aplicador_perguntas p USING(id_pergunta)
@@ -229,6 +229,22 @@ CASE WHEN count(*) FILTER(WHERE p.codigo='NIVEL_ESCRITA')=1 THEN max(CASE WHEN p
     `) : []
     const indicesAlfabeticosTurmasProjeto=catalogoTurmasProjeto.map(t=>({turmaId:t.turmaId,
       ...calcularIndiceAlfabetico(escoresAlfabeticos.filter(e=>e.id_turma===t.turmaId).map(e=>({notas:Array.from({length:9},(_,i)=>e['q'+(i+1)]===null?null:Number(e['q'+(i+1)]))})))}))
+
+    // Identificação restrita ao relatório administrativo, com as mesmas notas e seleção do índice.
+    const pendentes = escoresAlfabeticos.filter(e=>Array.from({length:9},(_,i)=>e['q'+(i+1)]).some(n=>n===null))
+    const nomesPendentes = filtros.incluirPendenciasIndice && pendentes.length ? (await client.query(
+      'SELECT id_aluno,nome FROM public.alunos WHERE id_aluno=ANY($1::int[])',
+      [pendentes.map(e=>e.id_aluno)])).rows : []
+    const pendenciasIndiceAlfabetico = filtros.incluirPendenciasIndice ? pendentes.map(e=>({
+      turmaId:e.id_turma,alunoId:e.id_aluno,aplicacaoId:e.id_aplicacao,
+      nome:nomesPendentes.find(a=>a.id_aluno===e.id_aluno)?.nome || 'Nome não informado',
+      questoes:Array.from({length:9},(_,i)=>i+1).filter(q=>e['q'+q]===null).map(q=>({
+        questao:'Q'+q,motivo:q===2?'Sem vogais com resposta válida ou registros inconsistentes.':
+          q===7?'Resposta ausente/inválida ou Escreve sem o tipo de nome informado.':
+          q===9?'A leitura não possui dez palavras distintas com classificação válida.':
+          'Resposta ausente, inválida ou duplicada para esta questão.'
+      }))
+    })).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')) : undefined
 
     // Painel de leitura: padrões anônimos; cada aplicação selecionada representa uma criança.
     const leituraCriancasTurmas = filtros.unicaConcluidaPorAluno ? await queryGlobal(`
@@ -257,7 +273,7 @@ CASE WHEN count(*) FILTER(WHERE p.codigo='NIVEL_ESCRITA')=1 THEN max(CASE WHEN p
       JOIN public.avaliacao_aplicador_opcoes o ON o.id_opcao=r.id_opcao AND o.id_pergunta=r.id_pergunta
       WHERE a.status='CONCLUIDA' AND (
         (p.codigo='NIVEL_ESCRITA' AND o.codigo IN ('NAO_ESCREVEU','PRE_ALFABETICA','ALFABETICA_PARCIAL','ALFABETICA_COMPLETA','ALFABETICA_CONSOLIDADA'))
-        OR (p.codigo='ESCRITA_NOME' AND o.codigo IN ('SEM_APOIO','COM_APOIO','NAO_ESCREVE'))
+        OR (p.codigo='ESCRITA_NOME' AND o.codigo IN ('SEM_APOIO','NAO_ESCREVE'))
         OR (p.codigo IN ('LETRAS_NUMEROS','RIMAS','CONSCIENCIA_PALAVRAS','CONSCIENCIA_SILABICA','RELACAO_LETRA_SOM') AND o.codigo IN ('SIM','NAO')))
       GROUP BY a.id_turma,p.codigo,o.codigo
       UNION ALL
@@ -268,7 +284,7 @@ CASE WHEN count(*) FILTER(WHERE p.codigo='NIVEL_ESCRITA')=1 THEN max(CASE WHEN p
       JOIN public.avaliacao_aplicador_perguntas p USING(id_pergunta)
       JOIN public.avaliacao_aplicador_opcoes o ON o.id_opcao=r.id_opcao AND o.id_pergunta=r.id_pergunta
       WHERE a.status='CONCLUIDA' AND p.codigo='ESCRITA_NOME'
-        AND (o.codigo='NAO_ESCREVE' OR (o.codigo IN ('SEM_APOIO','COM_APOIO')
+        AND (o.codigo='NAO_ESCREVE' OR (o.codigo = 'SEM_APOIO'
           AND r.nome_escrito IN ('NOME','NOME_COMPOSTO','NOME_COMPLETO')))
       GROUP BY 1,3
       UNION ALL
@@ -279,7 +295,7 @@ CASE WHEN count(*) FILTER(WHERE p.codigo='NIVEL_ESCRITA')=1 THEN max(CASE WHEN p
       FROM base a JOIN public.avaliacao_aplicador_respostas r USING(id_aplicacao)
       JOIN public.avaliacao_aplicador_perguntas p USING(id_pergunta)
       JOIN public.avaliacao_aplicador_opcoes o ON o.id_opcao=r.id_opcao AND o.id_pergunta=r.id_pergunta
-      WHERE a.status='CONCLUIDA' AND p.codigo='ESCRITA_NOME' AND o.codigo IN ('COM_APOIO','SEM_APOIO','NAO_ESCREVE')
+      WHERE a.status='CONCLUIDA' AND p.codigo='ESCRITA_NOME' AND o.codigo IN ('SEM_APOIO','NAO_ESCREVE')
       GROUP BY 1,3
       UNION ALL
       SELECT a.id_turma,'ALITERACAO',CASE WHEN v.acertou THEN 'SIM' ELSE 'NAO' END,count(*)::int
@@ -299,7 +315,7 @@ CASE WHEN count(*) FILTER(WHERE p.codigo='NIVEL_ESCRITA')=1 THEN max(CASE WHEN p
       JOIN public.avaliacao_aplicador_perguntas p USING(id_pergunta)
       JOIN public.avaliacao_aplicador_opcoes o ON o.id_opcao=r.id_opcao AND o.id_pergunta=r.id_pergunta
       WHERE a.status='CONCLUIDA' AND p.codigo='ESCRITA_NOME'
-        AND o.codigo IN ('SEM_APOIO','COM_APOIO') GROUP BY 1,2 ORDER BY 1,2`)
+        AND o.codigo = 'SEM_APOIO' GROUP BY 1,2 ORDER BY 1,2`)
     const leitura = await query(`SELECT a.versao_instrumento AS versao,p.ordem,p.palavra,
       r.classificacao,count(*)::int AS n,
       count(*) FILTER (WHERE nullif(trim(r.audio_arquivo),'') IS NOT NULL AND r.audio_tamanho>0)::int AS "comMetadadosAudio"
@@ -322,7 +338,7 @@ CASE WHEN count(*) FILTER(WHERE p.codigo='NIVEL_ESCRITA')=1 THEN max(CASE WHEN p
       FROM unicas a JOIN public.avaliacao_aplicador_respostas r USING(id_aplicacao)
       JOIN public.avaliacao_aplicador_perguntas p USING(id_pergunta)
       JOIN public.avaliacao_aplicador_opcoes o ON o.id_opcao=r.id_opcao AND o.id_pergunta=r.id_pergunta
-      WHERE (p.codigo='ESCRITA_NOME' AND o.codigo IN ('SEM_APOIO','COM_APOIO','NAO_ESCREVE'))
+      WHERE (p.codigo='ESCRITA_NOME' AND o.codigo IN ('SEM_APOIO','NAO_ESCREVE'))
         OR (p.codigo='NIVEL_ESCRITA' AND o.codigo IN ('NAO_ESCREVEU','PRE_ALFABETICA','ALFABETICA_PARCIAL','ALFABETICA_COMPLETA','ALFABETICA_CONSOLIDADA'))
       GROUP BY 1,2,3
       UNION ALL
@@ -330,7 +346,7 @@ CASE WHEN count(*) FILTER(WHERE p.codigo='NIVEL_ESCRITA')=1 THEN max(CASE WHEN p
       FROM unicas a JOIN public.avaliacao_aplicador_respostas r USING(id_aplicacao)
       JOIN public.avaliacao_aplicador_perguntas p USING(id_pergunta)
       JOIN public.avaliacao_aplicador_opcoes o ON o.id_opcao=r.id_opcao AND o.id_pergunta=r.id_pergunta
-      WHERE p.codigo='ESCRITA_NOME' AND o.codigo IN ('SEM_APOIO','COM_APOIO') GROUP BY 1,2,3
+      WHERE p.codigo='ESCRITA_NOME' AND o.codigo = 'SEM_APOIO' GROUP BY 1,2,3
       UNION ALL
       SELECT a.id_turma,a.versao_instrumento,'ALITERACAO_' || v.vogal,count(v.acertou)::int,
         count(*) FILTER (WHERE v.acertou IS TRUE)::int
@@ -419,7 +435,7 @@ CASE WHEN count(*) FILTER(WHERE p.codigo='NIVEL_ESCRITA')=1 THEN max(CASE WHEN p
     }
     await client.query('COMMIT')
     return { filtros: { faseId, escolaId: filtros.escolaId ?? null, versao: filtros.versao ?? null, turmaId: filtros.turmaId ?? null, fases, escolas, turmas },
-      resumo, versoes, perguntas, vogais, consoantes, leitura, palavras, escritaNome, classificacaoTurmas, indiceQ1Q5, indiceQ1Q5Escolas, indiceQ1Q5Turmas, pontuacaoTurmasProjeto, distribuicoesTurmasProjeto, indicesAlfabeticosTurmasProjeto, conscienciaParticipantesTurmas, leituraCriancasTurmas, referenciasQ1Q5, resumoProjeto, resumosAgrupamento, geradoEm: new Date().toISOString() }
+      ...(pendenciasIndiceAlfabetico ? {pendenciasIndiceAlfabetico} : {}), resumo, versoes, perguntas, vogais, consoantes, leitura, palavras, escritaNome, classificacaoTurmas, indiceQ1Q5, indiceQ1Q5Escolas, indiceQ1Q5Turmas, pontuacaoTurmasProjeto, distribuicoesTurmasProjeto, indicesAlfabeticosTurmasProjeto, conscienciaParticipantesTurmas, leituraCriancasTurmas, referenciasQ1Q5, resumoProjeto, resumosAgrupamento, geradoEm: new Date().toISOString() }
   } catch (error) {
     await client.query('ROLLBACK')
     throw error

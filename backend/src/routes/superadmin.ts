@@ -865,7 +865,7 @@ router.get('/acessos', requireSuperadmin, async (req: AuthRequest, res: Response
   }
 
   // Nome/e-mail e CPF são alternativas da busca; perfil e status refinam o conjunto.
-  const filtros = where.length ? [`(${where.join(' OR ')})`] : []
+  const filtros = ["ua.projeto = 'PJINSTFONI'", ...(where.length ? [`(${where.join(' OR ')})`] : [])]
   if (perfil) {
     params.push(perfil)
     filtros.push(`ua.perfil = $${params.length}`)
@@ -924,8 +924,8 @@ router.post('/acessos', requireSuperadmin, async (req: AuthRequest, res: Respons
 
   const result = await pool.query(
     `
-    INSERT INTO public.usuarios_acessos (cpf_usuario, perfil, id_escola, ativo)
-    VALUES ($1, $2, $3, true)
+    INSERT INTO public.usuarios_acessos (cpf_usuario, perfil, id_escola, ativo, projeto)
+    VALUES ($1, $2, $3, true, 'PJINSTFONI')
     ON CONFLICT DO NOTHING
     RETURNING id_usuario_acesso::text AS id
     `,
@@ -938,6 +938,7 @@ router.post('/acessos', requireSuperadmin, async (req: AuthRequest, res: Respons
       UPDATE public.usuarios_acessos
       SET ativo = true, atualizado_em = CURRENT_TIMESTAMP
       WHERE cpf_usuario = $1
+        AND projeto = 'PJINSTFONI'
         AND perfil = $2
         AND COALESCE(id_escola, -1) = COALESCE($3::integer, -1)
       `,
@@ -958,7 +959,7 @@ router.patch('/acessos/:id', requireSuperadmin, async (req: AuthRequest, res: Re
     `
     UPDATE public.usuarios_acessos
     SET ativo = $2, atualizado_em = CURRENT_TIMESTAMP
-    WHERE id_usuario_acesso = $1
+    WHERE id_usuario_acesso = $1 AND projeto = 'PJINSTFONI'
     RETURNING id_usuario_acesso::text AS id
     `,
     [id, ativo]
@@ -1161,7 +1162,7 @@ router.get('/aplicador/aplicadores', requireAdministrador, async (
         INNER JOIN public.professores p
           ON p.profissional_cpf = ua.cpf_usuario
 
-        WHERE ua.perfil = 'APLICADOR'
+        WHERE ua.projeto = 'PJINSTFONI' AND ua.perfil = 'APLICADOR'
           AND ua.ativo = true
 
         ORDER BY
@@ -1567,7 +1568,7 @@ router.post('/aplicador/atribuicoes/todos', requireSuperadmin, async (req: AuthR
       ), aplicadores AS MATERIALIZED (
         SELECT DISTINCT u.cpf_usuario FROM public.usuarios_acessos u
         JOIN public.professores p ON p.profissional_cpf = u.cpf_usuario
-        WHERE u.perfil = 'APLICADOR' AND u.ativo = true
+        WHERE u.projeto = 'PJINSTFONI' AND u.perfil = 'APLICADOR' AND u.ativo = true
       ), alteradas AS (
         INSERT INTO public.avaliacao_aplicador_atribuicoes
           (id_fase, id_turma, cpf_aplicador, ativo, criado_por)
@@ -1690,6 +1691,7 @@ router.post(
             SELECT 1
             FROM public.usuarios_acessos
             WHERE cpf_usuario = $1
+              AND projeto = 'PJINSTFONI'
               AND perfil = 'APLICADOR'
               AND ativo = true
             LIMIT 1

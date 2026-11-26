@@ -46,6 +46,7 @@ export async function ensureUsuariosAcessosTable() {
       id_usuario_acesso bigserial PRIMARY KEY,
       cpf_usuario text NOT NULL,
       perfil text NOT NULL,
+      projeto text NOT NULL DEFAULT 'PJINSTFONI',
       id_escola integer,
       ativo boolean NOT NULL DEFAULT true,
       criado_em timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -64,7 +65,7 @@ export async function ensureUsuariosAcessosTable() {
     );
 
     CREATE UNIQUE INDEX IF NOT EXISTS idx_usuarios_acessos_unico
-      ON public.usuarios_acessos (cpf_usuario, perfil, COALESCE(id_escola, -1));
+      ON public.usuarios_acessos (projeto, cpf_usuario, perfil, COALESCE(id_escola, -1));
 
     CREATE INDEX IF NOT EXISTS idx_usuarios_acessos_cpf_perfil_ativo
       ON public.usuarios_acessos (cpf_usuario, perfil, ativo);
@@ -97,6 +98,7 @@ export async function getUsuarioAcessos(cpf: string) {
     FROM public.usuarios_acessos ua
     LEFT JOIN public.escolas e ON e.id_escola = ua.id_escola
     WHERE ua.cpf_usuario = $1
+      AND ua.projeto = 'PJINSTFONI'
       AND ua.ativo = true
       AND (ua.id_escola IS NULL OR e.projeto = 'PJINSTFONI')
     ORDER BY ua.perfil, e.nome_escola

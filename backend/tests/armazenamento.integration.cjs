@@ -8,7 +8,7 @@ test('Monitoramento restrito ao superadmin, origem Produção e falhas explícit
  try{
   await db.query('BEGIN');pool.getPgPool=()=>({query:(...args)=>db.query(...args)});
   const sid=crypto.randomUUID(),cpf='98765432100';await require('../dist/services/sessions').registerSession(sid,cpf,new Date(Date.now()+3600000));
-  const token=permissoes=>jwt.sign({cpf,sid,permissoes},process.env.JWT_SECRET,{expiresIn:'1h'});
+  const token=permissoes=>jwt.sign({cpf,sid,projeto:'PJINSTFONI',permissoes},process.env.JWT_SECRET,{expiresIn:'1h'});
   const app=express();app.use('/api/superadmin',require('../dist/routes/superadmin').default);
   server=await new Promise(resolve=>{const s=app.listen(0,'127.0.0.1',()=>resolve(s))});
   const request=bearer=>fetch(`http://127.0.0.1:${server.address().port}/api/superadmin/armazenamento`,{headers:bearer?{Authorization:'Bearer '+bearer}:{}});

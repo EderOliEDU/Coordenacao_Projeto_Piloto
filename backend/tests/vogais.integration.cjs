@@ -26,6 +26,13 @@ test('Questão 2: migração, autorização, persistência e conclusão', async 
     const snapshot = async () => (await db.query(`SELECT json_agg(a ORDER BY id_aplicacao) AS dados
       FROM (SELECT id_aplicacao,status,concluido_em FROM public.avaliacao_aplicador_aplicacoes) a`)).rows[0].dados
     const before = await snapshot()
+    // O DEV pode conter vogais adicionais legítimas já respondidas em avaliações antigas.
+    const siblingsBefore = (await db.query(`SELECT v.* FROM public.avaliacao_aplicador_vogais v
+      JOIN public.avaliacao_aplicador_respostas r USING(id_aplicacao,id_pergunta)
+      JOIN public.avaliacao_aplicador_perguntas p USING(id_pergunta)
+      WHERE p.codigo='ALITERACAO' AND v.vogal<>upper(trim(r.letra_aplicada)) AND v.acertou IS NOT NULL`)).rows
+    const ordenarVogais = rows => rows.map(r=>JSON.stringify(r)).sort()
+
     await db.query(migration)
     await db.query(fs.readFileSync(__dirname + '/../../docs/migracoes-prod/2026-10-22-questoes7-8.sql','utf8').replace(/^BEGIN;$/m,'').replace(/^COMMIT;$/m,''))
     await t.test('migra somente a vogal escolhida e preserva a conclusão e o registro original', async () => {
@@ -41,7 +48,7 @@ test('Questão 2: migração, autorização, persistência e conclusão', async 
         JOIN public.avaliacao_aplicador_respostas r USING(id_aplicacao,id_pergunta)
         JOIN public.avaliacao_aplicador_perguntas p USING(id_pergunta)
         WHERE p.codigo='ALITERACAO' AND v.vogal<>upper(trim(r.letra_aplicada)) AND v.acertou IS NOT NULL`)
-      assert.equal(siblings.rowCount, 0)
+      assert.deepEqual(ordenarVogais(siblings.rows), ordenarVogais(siblingsBefore))
     })
     pool.getPgPool = () => ({ query: (...args) => db.query(...args), connect: async () => ({
       query: (sql, values) => db.query(sql === 'BEGIN' ? 'SAVEPOINT vogal_http'
@@ -59,7 +66,7 @@ test('Questão 2: migração, autorização, persistência e conclusão', async 
     assert.ok(base)
     const sid = crypto.randomUUID()
     await require('../dist/services/sessions').registerSession(sid, base.cpf, new Date(Date.now()+3600000))
-    const token = jwt.sign({ cpf: base.cpf, sid, permissoes: { aplicador: true, superadmin: true } }, process.env.JWT_SECRET, { expiresIn: '1h' })
+    const token = jwt.sign({ cpf: base.cpf, sid, projeto: 'PJINSTFONI', permissoes: { aplicador: true, superadmin: true } }, process.env.JWT_SECRET, { expiresIn: '1h' })
     const request = async (suffix, body, bearer = token, method = 'PUT') => {
       const r = await fetch(`http://127.0.0.1:${server.address().port}${suffix}`, {
         method, headers: { 'Content-Type': 'application/json', ...(bearer ? { Authorization: `Bearer ${bearer}` } : {}) },
@@ -86,15 +93,15 @@ test('Questão 2: migração, autorização, persistência e conclusão', async 
       await db.query(`INSERT INTO public.avaliacao_aplicador_leitura_respostas(id_aplicacao,id_palavra,classificacao)
         SELECT $1,id_palavra,'NAO_RESPONDEU' FROM public.avaliacao_aplicador_leitura_palavras WHERE ativo`, [id])
     }
-    await t.test('Q7 exige detalhamento válido, grava e recupera sem alterar o tipo de apoio', async () => {
+    await t.test('Q7 oferece Escreve e Não escreve, com detalhe somente para Escreve', async () => {
       const id = await fixture()
       const options = (await db.query(`SELECT o.id_pergunta,o.id_opcao,o.codigo FROM public.avaliacao_aplicador_opcoes o
-        JOIN public.avaliacao_aplicador_perguntas p USING(id_pergunta) WHERE p.ordem=7 AND o.ativo`)).rows
+        JOIN public.avaliacao_aplicador_perguntas p USING(id_pergunta) WHERE p.ordem=7`)).rows
       const answer = async (codigo,nomeEscrito) => {
         const o=options.find(o=>o.codigo===codigo)
         return request(`/api/aplicador/aplicacoes/${id}/respostas`,{respostas:[{idPergunta:o.id_pergunta,idOpcao:o.id_opcao,nomeEscrito}]})
       }
-      for (const [codigo,nome] of [['COM_APOIO','NOME'],['COM_APOIO','NOME_COMPOSTO'],['COM_APOIO','NOME_COMPLETO'],['SEM_APOIO','NOME'],['SEM_APOIO','NOME_COMPOSTO'],['SEM_APOIO','NOME_COMPLETO'],['NAO_ESCREVE',null]]) {
+      for (const [codigo,nome] of [['SEM_APOIO','NOME'],['SEM_APOIO','NOME_COMPOSTO'],['SEM_APOIO','NOME_COMPLETO'],['NAO_ESCREVE',null]]) {
         assert.equal((await answer(codigo,nome)).status,200)
         const r=await request(`/api/aplicador/aplicacoes/${id}/questionario`,undefined,token,'GET')
         assert.equal(r.body.exigeDetalheNome,true)
@@ -102,7 +109,7 @@ test('Questão 2: migração, autorização, persistência e conclusão', async 
         assert.equal(q.nomeEscrito,nome)
         assert.equal(q.respostaIdOpcao,String(options.find(o=>o.codigo===codigo).id_opcao))
       }
-      for (const [codigo,nome] of [['COM_APOIO',null],['SEM_APOIO',null],['COM_APOIO',['NOME']],['COM_APOIO','INVALIDO'],['NAO_ESCREVE','NOME']]) {
+      for (const [codigo,nome] of [['COM_APOIO',null],['COM_APOIO','NOME'],['SEM_APOIO',null],['SEM_APOIO',['NOME']],['SEM_APOIO','INVALIDO'],['NAO_ESCREVE','NOME']]) {
         assert.equal((await answer(codigo,nome)).status,400)
       }
       assert.equal((await db.query('SELECT nome_escrito FROM public.avaliacao_aplicador_respostas WHERE id_aplicacao=$1',[id])).rows[0].nome_escrito,null)
@@ -119,7 +126,7 @@ test('Questão 2: migração, autorização, persistência e conclusão', async 
       const id=await fixture()
       await rest(id)
       for(const v of ['A','E','I','O','U']) await save(id,v,true)
-      await db.query(`UPDATE public.avaliacao_aplicador_respostas SET id_opcao=(SELECT id_opcao FROM public.avaliacao_aplicador_opcoes o JOIN public.avaliacao_aplicador_perguntas p USING(id_pergunta) WHERE p.ordem=7 AND o.codigo='COM_APOIO') WHERE id_aplicacao=$1 AND id_pergunta=(SELECT id_pergunta FROM public.avaliacao_aplicador_perguntas WHERE ordem=7)`,[id])
+      await db.query(`UPDATE public.avaliacao_aplicador_respostas SET id_opcao=(SELECT id_opcao FROM public.avaliacao_aplicador_opcoes o JOIN public.avaliacao_aplicador_perguntas p USING(id_pergunta) WHERE p.ordem=7 AND o.codigo='SEM_APOIO') WHERE id_aplicacao=$1 AND id_pergunta=(SELECT id_pergunta FROM public.avaliacao_aplicador_perguntas WHERE ordem=7)`,[id])
       const missing=await finish(id);assert.equal(missing.status,409);assert.match(missing.body.error,/Questão 7/)
       await db.query('UPDATE public.avaliacao_aplicador_aplicacoes SET exige_detalhe_nome=false WHERE id_aplicacao=$1',[id])
       assert.equal((await finish(id)).status,200)

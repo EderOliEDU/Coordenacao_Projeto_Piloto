@@ -8,7 +8,7 @@ import { authenticate } from '../services/ldap';
 import { authenticateByCpf } from '../services/cpfAuth';
 import { getPgPool } from '../services/pgPool';
 import { getUserPermissionsAsync } from '../services/permissions';
-import { authMiddleware, AuthRequest } from '../middleware/auth';
+import { authMiddleware, authSessao, AuthRequest } from '../middleware/auth';
 import { sendPasswordSetupEmail } from '../services/mail';
 
 const router = Router();
@@ -36,6 +36,18 @@ function onlyDigits(value: string): string {
 function looksLikeCpf(login: string): boolean {
   const bare = onlyDigits(login);
   return bare.length === 11 && /^\d{11}$/.test(bare);
+}
+
+async function possuiTurmaQuinto(cpf: string) {
+  const resultado = await pool.query(`SELECT 1 FROM public.atribuicao_professor ap
+    JOIN public.turmas t ON t.id_turma=ap.id_turma JOIN public.etapas et ON et.id_etapa=t.id_etapa
+    WHERE regexp_replace(ap.cpf_professor::text,'[^0-9]','','g')=$1 AND trim(et.descricao)='5º Agrupamento' LIMIT 1`, [cpf]);
+  return Boolean(resultado.rowCount);
+}
+
+async function possuiCoordenacao(cpf: string) {
+  const resultado = await pool.query("SELECT 1 FROM public.usuarios_acessos WHERE cpf_usuario=$1 AND projeto='PJINSTFONI' AND perfil='COORDENADOR' AND ativo=true AND id_escola IS NOT NULL LIMIT 1", [cpf]);
+  return Boolean(resultado.rowCount);
 }
 
 function buildPasswordSetupLink(token: string): string {
@@ -91,6 +103,10 @@ async function sendPasswordSetupForCpf(cpfInput: string) {
 
 router.post('/login', loginLimiter, async (req: Request, res: Response) => {
   const { login, senha, password } = req.body;
+  if (req.body.projeto && !['PJINSTFONI', 'PJAVAFINAL'].includes(req.body.projeto)) {
+    return res.status(400).json({ error: 'Projeto inválido.' });
+  }
+  const projeto = req.body.projeto === 'PJAVAFINAL' ? 'PJAVAFINAL' : 'PJINSTFONI';
   const pwd = senha || password || '';
 
   if (!login) {
@@ -99,6 +115,10 @@ router.post('/login', loginLimiter, async (req: Request, res: Response) => {
 
   if (looksLikeCpf(login) && !pwd) {
     try {
+      if (projeto === 'PJAVAFINAL') {
+        const acesso = await pool.query("SELECT 1 FROM public.usuarios_acessos WHERE cpf_usuario=$1 AND projeto='PJAVAFINAL' AND ativo=true LIMIT 1", [onlyDigits(login)]);
+        if (!acesso.rowCount && !await possuiTurmaQuinto(onlyDigits(login)) && !await possuiCoordenacao(onlyDigits(login))) return res.status(403).json({ error: 'Usuário sem acesso a este projeto.' });
+      }
       await sendPasswordSetupForCpf(login);
       return res.json({
         ok: true,
@@ -155,11 +175,20 @@ router.post('/login', loginLimiter, async (req: Request, res: Response) => {
     }
 
     const expiresIn = (process.env.JWT_EXPIRES_IN || '8h') as `${number}${'s' | 'm' | 'h' | 'd' | 'w'}`;
-    const permissoes = await getUserPermissionsAsync(professor.profissional_cpf);
+    let permissoes;
+    if (projeto === 'PJAVAFINAL') {
+      const acessos = await pool.query("SELECT perfil FROM public.usuarios_acessos WHERE cpf_usuario=$1 AND projeto='PJAVAFINAL' AND ativo=true", [professor.profissional_cpf]);
+      if (!acessos.rowCount && !await possuiTurmaQuinto(professor.profissional_cpf) && !await possuiCoordenacao(professor.profissional_cpf)) return res.status(403).json({ error: 'Usuário sem acesso a este projeto.' });
+      const perfis = new Set(acessos.rows.map(row => row.perfil));
+      permissoes = { superadmin: perfis.has('SUPERADMIN'), administrador: perfis.has('ADMINISTRADOR'), coordenador: perfis.has('COORDENADOR'), diretor: perfis.has('DIRETOR'), aplicador: perfis.has('APLICADOR'), resultados: false };
+    } else {
+      permissoes = await getUserPermissionsAsync(professor.profissional_cpf);
+    }
     const sid = randomUUID();
     const token = jwt.sign(
       {
         cpf: professor.profissional_cpf,
+        projeto,
         nome: professor.profissional_nome,
         login: professor.profissional_cpf,
         permissoes,
@@ -177,6 +206,7 @@ router.post('/login', loginLimiter, async (req: Request, res: Response) => {
       professor: {
         cpf: professor.profissional_cpf,
         nome: professor.profissional_nome,
+        projeto,
         permissoes,
       },
     };
@@ -224,7 +254,7 @@ router.post('/cadastrar-senha', async (req: Request, res: Response) => {
   }
 });
 
-router.post('/session/heartbeat', authMiddleware, heartbeatLimiter, async (req: AuthRequest, res: Response) => {
+router.post('/session/heartbeat', authSessao, heartbeatLimiter, async (req: AuthRequest, res: Response) => {
   try {
     const active = await heartbeatSession(req.sessionId!, req.professor?.cpf || req.professor?.login || '', req.body?.activity === true);
     if (!active) return res.status(401).json({ error: 'Sessão encerrada. Entre novamente.' });
@@ -235,7 +265,7 @@ router.post('/session/heartbeat', authMiddleware, heartbeatLimiter, async (req: 
   }
 });
 
-router.post('/logout', authMiddleware, async (req: AuthRequest, res: Response) => {
+router.post('/logout', authSessao, async (req: AuthRequest, res: Response) => {
   try {
     await revokeSession(req.sessionId!, req.professor?.cpf || req.professor?.login || '');
     return res.json({ ok: true });

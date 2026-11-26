@@ -31,7 +31,7 @@ test('Fotos por conteúdo: persistência, armazenamento e autorização com roll
   const token=async(cpf,admin=false,superadmin=false)=>{
    const sid=crypto.randomUUID()
    await require('../dist/services/sessions').registerSession(sid,cpf,new Date(Date.now()+3600000))
-   return jwt.sign({cpf,sid,permissoes:{administrador:admin,superadmin}},process.env.JWT_SECRET,{expiresIn:'1h'})
+   return jwt.sign({cpf,sid,projeto:'PJINSTFONI',permissoes:{administrador:admin,superadmin}},process.env.JWT_SECRET,{expiresIn:'1h'})
   }
   const professor=await token(base.cpf),outsider=await token('98765432100'),admin=await token('98765432100',true)
   const app=express();app.use(express.json());app.use('/api/cronogramas',require('../dist/routes/cronogramas').default)

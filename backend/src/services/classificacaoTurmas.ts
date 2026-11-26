@@ -4,7 +4,7 @@ export interface IndicadorTurma {
   codigo: string; avaliadas: number; sim: number
 }
 const categoriasEscrita: Record<string, [string,string][]> = {
-  ESCRITA_NOME: [['SEM_APOIO','Sem apoio'],['COM_APOIO','Com apoio'],['NAO_ESCREVE','Não escreveu']],
+  ESCRITA_NOME: [['SEM_APOIO','Escreve'],['NAO_ESCREVE','Não escreve']],
   NIVEL_ESCRITA: [['NAO_ESCREVEU','Não escreveu'],['PRE_ALFABETICA','Pré-alfabética'],['ALFABETICA_PARCIAL','Alfabética parcial'],['ALFABETICA_COMPLETA','Alfabética completa'],['ALFABETICA_CONSOLIDADA','Alfabética consolidada']],
 }
 const habilidades = ['RIMAS', 'ALITERACAO', 'CONSCIENCIA_PALAVRAS', 'CONSCIENCIA_SILABICA', 'RELACAO_LETRA_SOM', 'LETRAS_NUMEROS', 'ESCRITA_NOME', 'NIVEL_ESCRITA']

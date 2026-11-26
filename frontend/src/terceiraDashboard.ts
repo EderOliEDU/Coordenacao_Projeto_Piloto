@@ -4,6 +4,7 @@ export interface Distribuicao {turmaId:number;item:string;categoria:string;n:num
 export interface GrupoDashboard {id:number;escolaId:number;nome:string;subtitulo:string;base:number;avaliadas:number;n:number;valor:number|null}
 export interface IndiceAlfabeticoTurma {turmaId:number;versao:string;base:number;completas:number;incompletas:number;notas:(number|null)[];mediaExata:number|null;validasPorQuestao:number[]}
 export interface DashboardData {
+  pendenciasIndiceAlfabetico?:{turmaId:number;alunoId:number;aplicacaoId:number;nome:string;questoes:{questao:string;motivo:string}[]}[];
   leituraCriancasTurmas?:{turmaId:number;nota:number|null;registros:number;naoLeu?:boolean|null;perfil?:string|null;n:number}[];
   conscienciaParticipantesTurmas?:{turmaId:number;participantes:number;mediaExata:number|null}[];
   indicesAlfabeticosTurmasProjeto?:IndiceAlfabeticoTurma[];
@@ -16,7 +17,7 @@ export const PAINEIS=[
   {id:'consciencia',titulo:'Consciência Fonológica',item:'Q1Q5',unidade:'pontos',padrao:'INDICE',categorias:[['INDICE','Pontuação Q1–Q5']],nota:'Média por criança das tarefas Q1–Q5 com resposta válida, com pesos iguais entre tarefas disponíveis. Q2 considera a proporção de acertos nas vogais registradas. Todas as crianças com alguma resposta válida participam; ausência não é erro. Não altera o índice geral Q1–Q9.'},
   {id:'escrita',titulo:'Fases da escrita',item:'NIVEL_ESCRITA',unidade:'%',padrao:'ALFABETICA_COMPLETA',categorias:[['NAO_ESCREVEU','Não escreveu'],['PRE_ALFABETICA','Pré-alfabética'],['ALFABETICA_PARCIAL','Alfabética parcial'],['ALFABETICA_COMPLETA','Alfabética completa'],['ALFABETICA_CONSOLIDADA','Alfabética consolidada']],nota:'Percentual da categoria de escrita registrada pelo aplicador, sobre respostas válidas da questão.'},
   {id:'leitura',titulo:'Fases da Leitura',item:'LEITURA_CRIANCAS',unidade:'pontos',padrao:'INDICE',categorias:[['INDICE','Pontuação média por criança']],nota:'Nota individual: média das palavras com classificação válida. Não utiliza sons = 0; utiliza alguns sons = 33; decodifica = 67; lê com autonomia = 100; não respondeu registrado = 0. Ausências ficam fora do cálculo. A média do grupo dá o mesmo peso a cada criança avaliada; não atribui fase global de Ehri.'},
-  {id:'nome',titulo:'Nome completo sem apoio',item:'NOME_COMPLETO_SEM_APOIO',unidade:'%',padrao:'COMPLETO_SEM_APOIO',categorias:[['COMPLETO_SEM_APOIO','Nome completo sem apoio']],nota:'Percentual que escreveu o nome completo sem apoio entre registros Q7 com critério avaliável. Outros resultados avaliáveis permanecem na base. Tipo de nome não informado fica fora do denominador, sem virar erro.'},
+  {id:'nome',titulo:'Nome completo',item:'NOME_COMPLETO_SEM_APOIO',unidade:'%',padrao:'COMPLETO_SEM_APOIO',categorias:[['COMPLETO_SEM_APOIO','Nome completo']],nota:'Percentual que escreveu o nome completo entre registros Q7 com critério avaliável. Outros resultados avaliáveis permanecem na base. Tipo de nome não informado fica fora do denominador, sem virar erro.'},
   {id:'letras',titulo:'Diferenciação Letras × Números',item:'LETRAS_NUMEROS',unidade:'%',padrao:'SIM',categorias:[['SIM','Demonstrou'],['NAO','Não demonstrou']],nota:'Percentual de crianças que demonstraram ou não demonstraram a habilidade na tarefa aplicada.'},
 ]
 export function gruposDashboard(d:DashboardData,item:string,categoria:string,nivel:'escola'|'turma'):GrupoDashboard[] {
@@ -70,10 +71,9 @@ export function pizzaDashboard(d:DashboardData,item:string,scope:{escola:number|
 
   const registros=d.distribuicoesTurmasProjeto.filter(r=>ids.has(r.turmaId)&&r.item===item)
   const categorias=item==='NOME_DETALHADO'?[
-    ['COM_APOIO_NOME','Com apoio · só o nome'],['COM_APOIO_NOME_COMPOSTO','Com apoio · nome composto'],['COM_APOIO_NOME_COMPLETO','Com apoio · nome completo'],
-    ['SEM_APOIO_NOME','Sem apoio · só o nome'],['SEM_APOIO_NOME_COMPOSTO','Sem apoio · nome composto'],['SEM_APOIO_NOME_COMPLETO','Sem apoio · nome completo'],
-    ['NAO_ESCREVE','Não escreveu'],['COM_APOIO_NAO_INFORMADO','Com apoio · tipo de nome não informado'],['SEM_APOIO_NAO_INFORMADO','Sem apoio · tipo de nome não informado']
-  ]:item==='NOME_COMPLETO_SEM_APOIO'?[['COMPLETO_SEM_APOIO','Nome completo sem apoio'],['OUTROS_RESULTADOS_NOME','Outros resultados']]:(item==='LEITURA'?[['NAO_UTILIZA_SONS','Pré-alfabética'],['UTILIZA_ALGUNS_SONS','Alfabética parcial'],['DECODIFICA','Alfabética completa'],['LE_AUTONOMIA','Alfabética consolidada'],['NAO_RESPONDEU','Não respondeu']]:PAINEIS.find(p=>p.item===item)?.categorias)||[['SIM','Demonstrou'],['NAO','Não demonstrou']]
+    ['SEM_APOIO_NOME','Escreve · só o nome'],['SEM_APOIO_NOME_COMPOSTO','Escreve · nome composto'],['SEM_APOIO_NOME_COMPLETO','Escreve · nome completo'],
+    ['NAO_ESCREVE','Não escreve'],['SEM_APOIO_NAO_INFORMADO','Escreve · tipo de nome não informado']
+  ]:item==='NOME_COMPLETO_SEM_APOIO'?[['COMPLETO_SEM_APOIO','Nome completo'],['OUTROS_RESULTADOS_NOME','Outros resultados']]:(item==='LEITURA'?[['NAO_UTILIZA_SONS','Pré-alfabética'],['UTILIZA_ALGUNS_SONS','Alfabética parcial'],['DECODIFICA','Alfabética completa'],['LE_AUTONOMIA','Alfabética consolidada'],['NAO_RESPONDEU','Não respondeu']]:PAINEIS.find(p=>p.item===item)?.categorias)||[['SIM','Demonstrou'],['NAO','Não demonstrou']]
   const contagens=categorias.map(([codigo,descricao])=>({codigo,descricao,n:registros.filter(r=>r.categoria===codigo).reduce((s,r)=>s+r.n,0)}))
   const avaliadas=contagens.reduce((s,r)=>s+r.n,0)
   const multiplicador=item==='ALITERACAO'?5:item==='LEITURA'?d.linhas.filter(l=>l.item.startsWith('Q9-')).length:1
@@ -89,7 +89,7 @@ export const PESOS_ALFABETICOS=[
   {id:'q4',titulo:'Q4 · Consciência silábica',peso:0.05,item:'CONSCIENCIA_SILABICA'},
   {id:'q5',titulo:'Q5 · Relação letra–som',peso:0.1,item:'RELACAO_LETRA_SOM'},
   {id:'q6',titulo:'Q6 · Letras × Números',peso:0.02,item:'LETRAS_NUMEROS'},
-  {id:'q7',titulo:'Q7 · Nome completo sem apoio',peso:0.1,item:'NOME_COMPLETO_SEM_APOIO'},
+  {id:'q7',titulo:'Q7 · Nome completo',peso:0.1,item:'NOME_COMPLETO_SEM_APOIO'},
   {id:'q8',titulo:'Q8 · Escrita',peso:0.23,item:'NIVEL_ESCRITA'},
   {id:'q9',titulo:'Q9 · Leitura',peso:0.35,item:'LEITURA'},
 ]

@@ -20,7 +20,7 @@ test('superadmin: confirmação, correção de terceiros e preservação de resp
   const ator=base.cpf==='00000000000'?'00000000001':'00000000000'
   const sid=crypto.randomUUID();await require('../dist/services/sessions').registerSession(sid,ator,new Date(Date.now()+3600000))
   process.env.JWT_SECRET=crypto.randomBytes(32).toString('hex')
-  const token=permissoes=>jwt.sign({cpf:ator,sid,permissoes},process.env.JWT_SECRET,{expiresIn:'1h'})
+  const token=permissoes=>jwt.sign({cpf:ator,sid,projeto:'PJINSTFONI',permissoes},process.env.JWT_SECRET,{expiresIn:'1h'})
   const admin=token({superadmin:true}),comum=token({administrador:true})
   const app=express();app.use(express.json())
   for(const [url,file] of [['submissoes','submissoes'],['formularios','formularios'],['necessidades-especificas','necessidades'],['superadmin','superadmin'],['aplicador','aplicador']])app.use('/api/'+url,require('../dist/routes/'+file).default)

@@ -10,7 +10,7 @@ Sistema de acompanhamento de aprendizagem da Educacao Infantil, utilizado por pr
 - **Banco de dados**: PostgreSQL existente da SEMECEL
 - **Importacao de dados**: CSV via API ou CLI, gravando diretamente no PostgreSQL
 
-> Importante: o projeto **nao usa Prisma**. Referencias a Prisma, Prisma Client, migrations Prisma, `npx prisma generate` ou SQLite devem ser tratadas como legado e removidas/corrigidas. O driver correto para o banco e `pg`.
+> Importante: o projeto usa PostgreSQL com o driver `pg`.
 
 ## Ambientes
 
@@ -174,7 +174,7 @@ cp /tmp/.env_dev.backup backend/.env_dev
 
 ## Importacao de Dados via CSV
 
-A importacao CSV continua disponivel para atualizacao de dados no PostgreSQL. Ela nao usa Prisma.
+A importacao CSV continua disponivel para atualizacao de dados no PostgreSQL.
 
 ### Via API
 

@@ -80,7 +80,7 @@ const {getPgPool}=require('./dist/services/pgPool');
 (async()=>{
  const r=await require('./dist/services/relatorioTerceiraAvaliacao').carregarRelatorioTerceiraAvaliacao();
  const q7=r.linhas.find(l=>l.item==='Q7');
- for(const [campo,codigo] of [['semApoio','SEM_APOIO'],['comApoio','COM_APOIO']])
+ for(const [campo,codigo] of [['semApoio','SEM_APOIO']])
   assert.equal(q7.detalhesNome.reduce((s,v)=>s+v[campo],0),q7.resultados.find(v=>v.codigo===codigo).n);
  assert.ok(r.linhas.every(l=>l.avaliadas+l.ausentes===l.base));
  const pesos=[.05,.05,.05,.05,.10,.02,.10,.23,.35];

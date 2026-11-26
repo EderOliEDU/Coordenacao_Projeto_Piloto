@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import api from '../api/client'
+import apiFonica from '../api/client'
+import { avaliacaoCadastrosApi } from '../api/avaliacaoCadastros'
 
 interface ProfessorAdmin {
   cpf: string
@@ -86,7 +87,8 @@ function onlyDigits(value: string) {
   return value.replace(/\D/g, '')
 }
 
-export default function SuperadminPage() {
+export default function SuperadminPage({ avaliacao = false, onVoltar }: { avaliacao?: boolean; onVoltar?: () => void }) {
+  const api = avaliacao ? avaliacaoCadastrosApi : apiFonica
   const navigate = useNavigate()
   const professor = JSON.parse(sessionStorage.getItem('professor') || '{}')
   const [query, setQuery] = useState('')
@@ -194,7 +196,7 @@ export default function SuperadminPage() {
     api.get('/superadmin/turmas')
       .then((res) => setTurmas(res.data || []))
       .catch(() => setTurmas([]))
-    carregarFases()
+    if (!avaliacao) carregarFases()
   }, [])
 
   useEffect(() => {
@@ -524,10 +526,10 @@ export default function SuperadminPage() {
           <h1 style={{ margin: 0, color: '#0984e3', fontSize: 24 }}>Parametrização e cadastros do projeto</h1>
           <p style={{ margin: '4px 0 0', color: '#636e72', fontSize: 14 }}>Ola, {professor.nome || 'superadministrador'}</p>
         </div>
-        <button onClick={() => navigate('/turmas')} style={{ background: '#dfe6e9', color: '#2d3436' }}>Voltar</button>
+        <button onClick={() => avaliacao && onVoltar ? onVoltar() : navigate('/turmas')} style={{ background: '#dfe6e9', color: '#2d3436' }}>Voltar</button>
       </div>
 
-      <p>Administre os cadastros, os perfis de acesso e os ciclos de coleta utilizados no registro pelo professor e na verificação posterior por aplicadores.</p>
+      <p>{avaliacao ? 'Administre os cadastros e os perfis de acesso da Avaliação final do 5º Agrupamento.' : 'Administre os cadastros, os perfis de acesso e os ciclos de coleta utilizados no registro pelo professor e na verificação posterior por aplicadores.'}</p>
 
       {(message || error) && (
         <div
@@ -545,7 +547,7 @@ export default function SuperadminPage() {
         </div>
       )}
 
-      <section style={{ background: '#fff', border: '1px solid #f0f0f0', borderRadius: 8, padding: 20, boxShadow: '0 2px 8px rgba(0,0,0,0.05)', marginBottom: 16 }}>
+      {!avaliacao && <section style={{ background: '#fff', border: '1px solid #f0f0f0', borderRadius: 8, padding: 20, boxShadow: '0 2px 8px rgba(0,0,0,0.05)', marginBottom: 16 }}>
         <h2 id="fases" style={{ margin: '0 0 12px', fontSize: 18 }}>Fases e períodos de coleta</h2>
         <p>As duas etapas do processo identificam quem coleta os dados. As fases abaixo definem os ciclos e os períodos de coleta do projeto.</p>
         {faseEmEdicaoId && (
@@ -623,7 +625,7 @@ export default function SuperadminPage() {
             </tbody>
           </table>
         </div>
-      </section>
+      </section>}
 
       <section style={{ background: '#fff', border: '1px solid #f0f0f0', borderRadius: 8, padding: 20, boxShadow: '0 2px 8px rgba(0,0,0,0.05)', marginBottom: 16 }}>
         <h2 id="professores" style={{ margin: '0 0 12px', fontSize: 18 }}>Cadastrar professor</h2>

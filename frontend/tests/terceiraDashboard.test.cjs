@@ -168,12 +168,12 @@ test('pizza distingue não leu de pré-alfabética e ausência sem duplicar cria
  assert.deepEqual(p.resultados.map(r=>r.n),[1,0,0,0,1]);assert.equal(p.avaliadas,2);assert.equal(p.ausentes,2)
 })
 
-test('pizza Nome detalha nove possibilidades por criança e preserva critério das colunas',()=>{
- const x=d();x.distribuicoesTurmasProjeto=[{turmaId:1,item:'NOME_DETALHADO',categoria:'COM_APOIO_NOME',n:1},{turmaId:1,item:'NOME_DETALHADO',categoria:'SEM_APOIO_NOME_COMPLETO',n:1},{turmaId:1,item:'NOME_DETALHADO',categoria:'COM_APOIO_NAO_INFORMADO',n:1},{turmaId:1,item:'NOME_DETALHADO',categoria:'NAO_ESCREVE',n:1},{turmaId:2,item:'NOME_DETALHADO',categoria:'SEM_APOIO_NOME_COMPOSTO',n:2}]
+test('pizza Nome detalha Escreve, Não escreve e tipo não informado por criança e preserva critério das colunas',()=>{
+ const x=d();x.distribuicoesTurmasProjeto=[{turmaId:1,item:'NOME_DETALHADO',categoria:'SEM_APOIO_NOME',n:1},{turmaId:1,item:'NOME_DETALHADO',categoria:'SEM_APOIO_NOME_COMPLETO',n:1},{turmaId:1,item:'NOME_DETALHADO',categoria:'SEM_APOIO_NAO_INFORMADO',n:1},{turmaId:1,item:'NOME_DETALHADO',categoria:'NAO_ESCREVE',n:1},{turmaId:2,item:'NOME_DETALHADO',categoria:'SEM_APOIO_NOME_COMPOSTO',n:2}]
  const p=modulo.exports.pizzaDashboard(x,'NOME_DETALHADO',{escola:10,turma:1})
- assert.equal(p.resultados.length,9);assert.equal(p.avaliadas,4);assert.equal(p.ausentes,0)
- assert.equal(p.resultados.filter(r=>r.n===0).length,5)
- assert.equal(p.resultados.find(r=>r.codigo==='COM_APOIO_NAO_INFORMADO').percentual,25)
+ assert.equal(p.resultados.length,5);assert.equal(p.avaliadas,4);assert.equal(p.ausentes,0)
+ assert.equal(p.resultados.filter(r=>r.n===0).length,1)
+ assert.equal(p.resultados.find(r=>r.codigo==='SEM_APOIO_NAO_INFORMADO').percentual,25)
  assert.equal(modulo.exports.pizzaDashboard(x,'NOME_DETALHADO',{escola:10,turma:null}).avaliadas,6)
  assert.equal(modulo.exports.PAINEIS.find(p=>p.id==='nome').item,'NOME_COMPLETO_SEM_APOIO')
 })

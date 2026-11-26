@@ -36,7 +36,7 @@ export function blockViewOnlyWrites(req: AuthRequest, res: Response, next: NextF
   next()
 }
 
-export async function authMiddleware(req: AuthRequest, res: Response, next: NextFunction) {
+async function autenticarProjeto(req: AuthRequest, res: Response, next: NextFunction, projetos: string[]) {
   const authHeader = req.headers.authorization;
   if (!authHeader) return res.status(401).json({ error: 'Não autenticado' });
 
@@ -48,6 +48,9 @@ export async function authMiddleware(req: AuthRequest, res: Response, next: Next
     payload = jwt.verify(token, process.env.JWT_SECRET!);
   } catch {
     return res.status(401).json({ error: 'Token inválido ou expirado' });
+  }
+  if (!projetos.includes(payload.projeto)) {
+    return res.status(401).json({ error: 'Sessão inválida para este projeto. Entre novamente.' });
   }
   try {
     const cpf = normalizarCpf(payload.cpf || payload.login || '');
@@ -68,6 +71,18 @@ export async function authMiddleware(req: AuthRequest, res: Response, next: Next
     console.error('Falha ao validar sessão:', error);
     res.status(503).json({ error: 'Não foi possível validar a sessão. Tente novamente.' });
   }
+}
+
+export function authMiddleware(req: AuthRequest, res: Response, next: NextFunction) {
+  return autenticarProjeto(req, res, next, ['PJINSTFONI']);
+}
+
+export function authAvaliacao(req: AuthRequest, res: Response, next: NextFunction) {
+  return autenticarProjeto(req, res, next, ['PJAVAFINAL']);
+}
+
+export function authSessao(req: AuthRequest, res: Response, next: NextFunction) {
+  return autenticarProjeto(req, res, next, ['PJINSTFONI', 'PJAVAFINAL']);
 }
 
 export function resultadosAccessMiddleware(req: AuthRequest, res: Response, next: NextFunction) {

@@ -123,6 +123,7 @@ router.get('/', async (req: AuthRequest, res: Response) => {
         SELECT 1
         FROM public.usuarios_acessos ua_admin
         WHERE ua_admin.cpf_usuario = regexp_replace(ap.cpf_professor::text, '\\D', '', 'g')
+          AND ua_admin.projeto = 'PJINSTFONI'
           AND ua_admin.ativo = true
           AND ua_admin.perfil IN ('SUPERADMIN', 'ADMINISTRADOR')
       )

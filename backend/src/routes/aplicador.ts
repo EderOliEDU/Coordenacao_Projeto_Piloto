@@ -1174,7 +1174,7 @@ router.put('/aplicacoes/:id/respostas', async (
       const nomeEscrito = resposta?.nomeEscrito ?? null
       if (ordemPergunta === 7 && !detalheNomeValido(opcaoValida.rows[0].codigoOpcao, nomeEscrito)) {
         await client.query('ROLLBACK')
-        return res.status(400).json({ error: 'Informe quanto do nome a criança escreveu para a opção de apoio escolhida.' })
+        return res.status(400).json({ error: 'Para Escreve, informe se escreveu só o nome, nome composto ou nome completo. Para Não escreve, não informe o tipo de nome.' })
       }
 
       const consoantesValidas =

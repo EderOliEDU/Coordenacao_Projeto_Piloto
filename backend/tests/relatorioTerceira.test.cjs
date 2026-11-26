@@ -21,11 +21,11 @@ test('Q2 agrega versões e Q9 não respondeu permanece uma categoria válida dis
 })
 test('Q5 detalhe usa grupo da letra; categorias de nome e escrita preservadas',()=>{
  const d=base();d.consoantes=[{letra:'B',resposta:'SIM',n:1},{letra:'B',resposta:'NAO',n:1},{letra:'F',resposta:'NAO',n:1}]
- d.perguntas=[{codigo:'ESCRITA_NOME',resposta:'COM_APOIO',n:2},{codigo:'NIVEL_ESCRITA',resposta:'ALFABETICA_PARCIAL',n:1}]
+ d.perguntas=[{codigo:'ESCRITA_NOME',resposta:'SEM_APOIO',n:2},{codigo:'NIVEL_ESCRITA',resposta:'ALFABETICA_PARCIAL',n:1}]
  const r=avaliarTerceiraAvaliacao(d);const b=r.linhas.find(l=>l.item==='Q5-B')
  assert.equal(b.base,2);assert.equal(b.ausentes,0);assert.equal(b.resultados[0].percentual,50)
  assert.equal(r.linhas.find(l=>l.item==='Q8').ausentes,3)
- assert.ok(r.sintese.demonstradas.some(s=>s.includes('com apoio')))
+ assert.ok(r.sintese.demonstradas.some(s=>s.includes('escreve')))
  assert.ok(r.linhas.find(l=>l.item==='Q8').interpretacao.includes('Classificação registrada'))
 })
 test('Base vazia e contagem incompatível não geram conclusões fabricadas',()=>{
@@ -43,9 +43,9 @@ test('Q8 não escreveu é resposta observada, não ausência de avaliação',()=
 
 test('Q7 cruza tipo de nome com apoio e preserva detalhe ausente e não escreveu',()=>{
  const d=base();d.resumo.concluidas=8
- d.perguntas=[{codigo:'ESCRITA_NOME',resposta:'SEM_APOIO',n:4},{codigo:'ESCRITA_NOME',resposta:'COM_APOIO',n:2},{codigo:'ESCRITA_NOME',resposta:'NAO_ESCREVE',n:1}]
- d.escritaNome=[{tipo:'NOME',apoio:'SEM_APOIO',n:2},{tipo:'NOME_COMPOSTO',apoio:'SEM_APOIO',n:1},{tipo:'NOME_COMPLETO',apoio:'COM_APOIO',n:2},{tipo:null,apoio:'SEM_APOIO',n:1}]
+ d.perguntas=[{codigo:'ESCRITA_NOME',resposta:'SEM_APOIO',n:4},{codigo:'ESCRITA_NOME',resposta:'NAO_ESCREVE',n:3}]
+ d.escritaNome=[{tipo:'NOME',apoio:'SEM_APOIO',n:2},{tipo:'NOME_COMPOSTO',apoio:'SEM_APOIO',n:1},{tipo:null,apoio:'SEM_APOIO',n:1}]
  const q7=avaliarTerceiraAvaliacao(d).linhas.find(l=>l.item==='Q7')
- assert.deepEqual(q7.detalhesNome.map(r=>[r.semApoio,r.comApoio,r.total]),[[2,0,2],[1,0,1],[0,2,2],[1,0,1]])
- assert.equal(q7.ausentes,1);assert.equal(q7.resultados.find(r=>r.codigo==='NAO_ESCREVE').n,1)
+ assert.deepEqual(q7.detalhesNome.map(r=>[r.semApoio,r.comApoio,r.total]),[[2,0,2],[1,0,1],[0,0,0],[1,0,1]])
+ assert.equal(q7.ausentes,1);assert.equal(q7.resultados.find(r=>r.codigo==='NAO_ESCREVE').n,3)
 })

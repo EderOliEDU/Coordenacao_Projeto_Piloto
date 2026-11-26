@@ -17,7 +17,7 @@ test('Prazo do formulário: bloqueio de escrita e preservação dos dados (DEV c
   const fase=(await db.query(`INSERT INTO public.avaliacao_fases(nome,data_inicio,data_fim,ativo,ordem)
    VALUES('TESTE prazo rollback',(statement_timestamp() AT TIME ZONE 'America/Cuiaba')::date,(statement_timestamp() AT TIME ZONE 'America/Cuiaba')::date,false,99) RETURNING id_fase`)).rows[0].id_fase;
   const sid=crypto.randomUUID();await require('../dist/services/sessions').registerSession(sid,base.cpf,new Date(Date.now()+3600000));process.env.JWT_SECRET=crypto.randomBytes(32).toString('hex');
-  const bearer=jwt.sign({cpf:base.cpf,sid,permissoes:{}},process.env.JWT_SECRET,{expiresIn:'1h'});
+  const bearer=jwt.sign({cpf:base.cpf,sid,projeto:'PJINSTFONI',permissoes:{}},process.env.JWT_SECRET,{expiresIn:'1h'});
   const app=express();app.use(express.json());app.use('/api/submissoes',require('../dist/routes/submissoes').default);app.use('/api/formularios',require('../dist/routes/formularios').default);
   server=await new Promise(resolve=>{const s=app.listen(0,'127.0.0.1',()=>resolve(s))});const root=`http://127.0.0.1:${server.address().port}`;
   const payload={formularioId:'PG_V1',faseId:fase,turmaId:String(base.id_turma),alunoId:String(base.id_aluno),observacoes:'TESTE rollback',respostas:[]};

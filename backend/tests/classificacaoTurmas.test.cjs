@@ -5,7 +5,7 @@ const grupo=(id,versao,ns)=>codigos.flatMap((codigo,i)=>{
  const sim=ns?.[i]?.[0]??5,avaliadas=ns?.[i]?.[1]??10
  const base={turmaId:id,turma:`Turma ${id}`,escola:'Escola',professoras:['Professora'],versao,criancas:10}
  if(i>=6)return [{...base,codigo:`${codigo}_${i===6?'SEM_APOIO':'ALFABETICA_COMPLETA'}`,avaliadas:sim,sim:0},
-  {...base,codigo:`${codigo}_${i===6?'COM_APOIO':'PRE_ALFABETICA'}`,avaliadas:avaliadas-sim,sim:0}]
+  {...base,codigo:`${codigo}_${i===6?'NAO_ESCREVE':'PRE_ALFABETICA'}`,avaliadas:avaliadas-sim,sim:0}]
  return [{...base,codigo,avaliadas,sim}]
 })
 test('Oito questões têm peso igual; ausência não vira zero e versões não se misturam',()=>{
@@ -30,7 +30,7 @@ test('Q2 é média por vogal e mantém peso de uma questão',()=>{
 test('Q7 conta somente sem apoio e preserva não escreve; Q8 soma completa e consolidada e separa ausência',()=>{
  const rs=grupo(1,1).filter(r=>!r.codigo.startsWith('ESCRITA_NOME_')&&!r.codigo.startsWith('NIVEL_ESCRITA_'))
  const base=rs[0]
- for(const [codigo,avaliadas] of [['ESCRITA_NOME_SEM_APOIO',3],['ESCRITA_NOME_COM_APOIO',2],['ESCRITA_NOME_NAO_ESCREVE',1],['NIVEL_ESCRITA_ALFABETICA_COMPLETA',2],['NIVEL_ESCRITA_ALFABETICA_CONSOLIDADA',1],['NIVEL_ESCRITA_ALFABETICA_PARCIAL',1],['NIVEL_ESCRITA_NAO_ESCREVEU',1]])rs.push({...base,codigo,avaliadas,sim:0})
+ for(const [codigo,avaliadas] of [['ESCRITA_NOME_SEM_APOIO',3],['ESCRITA_NOME_NAO_ESCREVE',3],['NIVEL_ESCRITA_ALFABETICA_COMPLETA',2],['NIVEL_ESCRITA_ALFABETICA_CONSOLIDADA',1],['NIVEL_ESCRITA_ALFABETICA_PARCIAL',1],['NIVEL_ESCRITA_NAO_ESCREVEU',1]])rs.push({...base,codigo,avaliadas,sim:0})
  rs.push({...base,codigo:'DETALHE_NOME_NOME_COMPLETO',avaliadas:2,sim:0},{...base,codigo:'DETALHE_NOME_NAO_INFORMADO',avaliadas:3,sim:0})
  const t=classificarTurmas(rs)[0],q7=t.resultados[6],q8=t.resultados[7]
  assert.deepEqual([q7.avaliadas,q7.sim,q7.percentual,q7.ausentes,q7.cobertura],[6,3,50,4,60])

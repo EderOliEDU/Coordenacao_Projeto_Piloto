@@ -8,6 +8,15 @@ test('Q1–Q9 real: coorte comum, contribuições, cobertura e agregados sem ide
  try{
   const d=await carregar(),rs=d.indicesAlfabeticosTurmasProjeto,ws=[.05,.05,.05,.05,.10,.02,.10,.23,.35]
   assert.equal(rs.length,d.pontuacaoTurmasProjeto.length)
+  assert.ok(Array.isArray(d.pendenciasIndiceAlfabetico))
+  assert.equal(d.pendenciasIndiceAlfabetico.length,rs.reduce((s,t)=>s+t.incompletas,0))
+  for(const t of rs) {
+    const ps=d.pendenciasIndiceAlfabetico.filter(p=>p.turmaId===t.turmaId)
+    assert.equal(ps.length,t.incompletas)
+    for(let q=1;q<=9;q++)assert.equal(ps.filter(p=>p.questoes.some(x=>x.questao==='Q'+q)).length,t.base-t.validasPorQuestao[q-1])
+    for(const p of ps){assert.ok(p.nome);assert.ok(p.aplicacaoId);assert.ok(p.questoes.every(q=>q.motivo))}
+  }
+
   const ids=[10081,10291,10127,10279,10269]
   for(const id of ids){const t=rs.find(t=>t.turmaId===id);assert.ok(t);assert.equal(t.validasPorQuestao[1],t.base);assert.ok(t.completas>0);assert.ok(t.notas[1]!==null)}
   console.log('EMEI Elaine: Q2 válida nas cinco turmas e índices calculados')

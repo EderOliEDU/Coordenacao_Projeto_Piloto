@@ -60,7 +60,7 @@ export function avaliarTerceiraAvaliacao(d: Awaited<ReturnType<typeof carregarGr
     linha.base = linha.avaliadas; linha.ausentes = 0
   }
   const categorias: Record<string, [string, string][]> = {
-    ESCRITA_NOME: [['COM_APOIO', 'Realizou a escrita do nome com apoio'], ['SEM_APOIO', 'Realizou a escrita do nome sem apoio'], ['NAO_ESCREVE', 'Não escreveu o nome na tarefa aplicada']],
+    ESCRITA_NOME: [['SEM_APOIO', 'Escreve'], ['NAO_ESCREVE', 'Não escreve']],
     NIVEL_ESCRITA: [['NAO_ESCREVEU', 'Não escreveu na tarefa aplicada'], ['PRE_ALFABETICA', 'Classificação registrada: pré-alfabética'], ['ALFABETICA_PARCIAL', 'Classificação registrada: alfabética parcial'], ['ALFABETICA_COMPLETA', 'Classificação registrada: alfabética completa'], ['ALFABETICA_CONSOLIDADA', 'Classificação registrada: alfabética consolidada']],
   }
   for (const [codigo, opcoes] of Object.entries(categorias)) registrar(codigo === 'ESCRITA_NOME' ? 'Q7' : 'Q8', codigo === 'ESCRITA_NOME' ? 'Escrita do próprio nome' : 'Classificação da escrita',
@@ -85,8 +85,8 @@ export function avaliarTerceiraAvaliacao(d: Awaited<ReturnType<typeof carregarGr
     const nao = l.resultados.find(r => r.codigo === 'NAO')?.n || 0
     if (nao) return [`${l.item}: oferecer novas oportunidades de ${l.habilidade.toLowerCase()} às ${nao} crianças que não demonstraram a habilidade na tarefa, registrando os apoios utilizados e reavaliando o mesmo domínio.`]
     if (l.item === 'Q7') {
-      const n = soma(l.resultados.filter(r => ['COM_APOIO', 'NAO_ESCREVE'].includes(r.codigo)))
-      return n ? [`Q7: acompanhar a escrita do nome das ${n} crianças que realizaram com apoio ou não escreveram, preservando o registro do apoio necessário.`] : []
+      const n = soma(l.resultados.filter(r => ['NAO_ESCREVE'].includes(r.codigo)))
+      return n ? [`Q7: acompanhar a escrita do nome das ${n} crianças com resposta Não escreve, registrando os apoios utilizados nas intervenções.`] : []
     }
     if (l.item.startsWith('Q9-')) {
       const n = soma(l.resultados.filter(r => ['NAO_UTILIZA_SONS', 'UTILIZA_ALGUNS_SONS'].includes(r.codigo)))
@@ -103,7 +103,7 @@ export function avaliarTerceiraAvaliacao(d: Awaited<ReturnType<typeof carregarGr
 export async function carregarRelatorioTerceiraAvaliacao(escolaId?: number, turmaId?: number) {
   const faseId = Number(process.env.TERCEIRA_AVALIACAO_FASE_ID || '3')
   if (!Number.isSafeInteger(faseId) || faseId <= 0) throw new Error('Configuração da terceira fase inválida.')
-  const d = await carregarGraficosAplicador({ faseId, escolaId, turmaId, unicaConcluidaPorAluno: true })
+  const d = await carregarGraficosAplicador({ faseId, escolaId, turmaId, unicaConcluidaPorAluno: true, incluirPendenciasIndice: true })
   return { ...avaliarTerceiraAvaliacao(d),
     indiceQ1Q5Turmas: d.indiceQ1Q5Turmas.map(t => ({
       ...t, turma: t.turma.split(' · ')[0],
@@ -116,6 +116,7 @@ export async function carregarRelatorioTerceiraAvaliacao(escolaId?: number, turm
     pontuacaoTurmasProjeto: d.pontuacaoTurmasProjeto,
     distribuicoesTurmasProjeto: d.distribuicoesTurmasProjeto,
     indicesAlfabeticosTurmasProjeto: d.indicesAlfabeticosTurmasProjeto,
+    pendenciasIndiceAlfabetico: d.pendenciasIndiceAlfabetico,
     conscienciaParticipantesTurmas: d.conscienciaParticipantesTurmas,
     leituraCriancasTurmas: d.leituraCriancasTurmas,
     professorasTurma: turmaId ? [...new Set(d.classificacaoTurmas.filter(t => t.turmaId === turmaId).flatMap(t => t.professoras))] : [],

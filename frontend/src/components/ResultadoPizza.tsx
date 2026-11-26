@@ -10,7 +10,7 @@ const cores: Record<string, string> = {
   NAO_UTILIZA_SONS: '#bd654a', UTILIZA_ALGUNS_SONS: '#c08b25', DECODIFICA: '#2867a5', LE_AUTONOMIA: '#287a66', NAO_RESPONDEU: '#738196',
 }
 const rotulos: Record<string, string> = {
-  SIM: 'Demonstrou', NAO: 'Não demonstrou', COM_APOIO: 'Com apoio', SEM_APOIO: 'Sem apoio', NAO_ESCREVE: 'Não escreveu',
+  SIM: 'Demonstrou', NAO: 'Não demonstrou', COM_APOIO: 'Com apoio', SEM_APOIO: 'Escreve', NAO_ESCREVE: 'Não escreve',
   NAO_ESCREVEU: 'Não escreveu', PRE_ALFABETICA: 'Pré-alfabética', ALFABETICA_PARCIAL: 'Alfabética parcial', ALFABETICA_COMPLETA: 'Alfabética completa', ALFABETICA_CONSOLIDADA: 'Alfabética consolidada',
   NAO_UTILIZA_SONS: 'Não utiliza sons', UTILIZA_ALGUNS_SONS: 'Utiliza alguns sons', DECODIFICA: 'Decodifica', LE_AUTONOMIA: 'Lê com autonomia', NAO_RESPONDEU: 'Não respondeu',
 }
