@@ -40,6 +40,7 @@
       - ./backend/.env_prod
     environment:
       - NODE_ENV=production
+      - APP_PUBLIC_URL=https://fonica.rondonopolis.mt.gov.br
       - PILOTO_PG_HOST=192.168.0.121
       - AUDIO_STORAGE_PATH=/opt/projeto_piloto_app/data/audios
     volumes:
