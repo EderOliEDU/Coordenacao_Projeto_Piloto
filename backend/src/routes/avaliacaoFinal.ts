@@ -43,7 +43,7 @@ router.get('/me', async (req: AuthRequest, res: Response) => {
   }
 })
 
-const limitesRespostas: Record<string, number> = { desenho: 3, rima: 3, frase: 3, letras_numeros: 3, escrita: 4, quantidade: 3, sequencia: 2 }
+const limitesRespostas: Record<string, number> = { nome: 3, desenho: 3, rima: 3, frase: 3, letras_numeros: 3, escrita: 4, quantidade: 3, sequencia: 2 }
 
 async function perfisFormulario(cpf: string) {
   const resultado = await getPgPool().query("SELECT perfil FROM public.usuarios_acessos WHERE cpf_usuario=$1 AND ativo=true AND ((projeto='PJAVAFINAL' AND perfil IN ('SUPERADMIN','APLICADOR','COORDENADOR','PROFESSOR')) OR (projeto='PJINSTFONI' AND perfil='COORDENADOR' AND id_escola IS NOT NULL))", [cpf])
@@ -147,10 +147,13 @@ router.put('/formulario/turmas/:id/alunos/:aluno', rotaAsync(async (req: AuthReq
     SELECT $1,ea.id_turma,ea.id_aluno,$4::jsonb || CASE WHEN $6::text IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('observacao',$6::text) END,$5 FROM public.enturmacao_aluno ea
     JOIN public.turmas t ON t.id_turma=ea.id_turma JOIN public.etapas et ON et.id_etapa=t.id_etapa
     WHERE ea.id_turma=$2 AND ea.id_aluno=$3 AND trim(et.descricao)='5º Agrupamento'
-    ON CONFLICT (ano,id_turma,id_aluno) DO UPDATE SET respostas=EXCLUDED.respostas || CASE WHEN $6::text IS NULL AND avaliacao_final_respostas.respostas ? 'observacao' THEN jsonb_build_object('observacao',avaliacao_final_respostas.respostas->'observacao') ELSE '{}'::jsonb END,atualizado_por=EXCLUDED.atualizado_por,atualizado_em=now()
-    RETURNING id_aluno`, [ano,turma,aluno,JSON.stringify(respostas),cpf,observacao ?? null])
+    ON CONFLICT (ano,id_turma,id_aluno) DO UPDATE SET respostas=EXCLUDED.respostas
+      || CASE WHEN $6::text IS NULL AND avaliacao_final_respostas.respostas ? 'observacao' THEN jsonb_build_object('observacao',avaliacao_final_respostas.respostas->'observacao') ELSE '{}'::jsonb END
+      || CASE WHEN NOT ($4::jsonb ? 'nome') AND avaliacao_final_respostas.respostas ? 'nome' THEN jsonb_build_object('nome',avaliacao_final_respostas.respostas->'nome') ELSE '{}'::jsonb END,
+      atualizado_por=EXCLUDED.atualizado_por,atualizado_em=now()
+    RETURNING id_aluno,respostas`, [ano,turma,aluno,JSON.stringify(respostas),cpf,observacao ?? null])
   if (!resultado.rowCount) return res.status(404).json({ error: 'Aluno não encontrado nesta turma.' })
-  return res.json({ ok: true, completo: Object.keys(respostas).length === Object.keys(limitesRespostas).length })
+  return res.json({ ok: true, completo: Object.keys(limitesRespostas).every(chave => Object.prototype.hasOwnProperty.call(resultado.rows[0].respostas, chave)) })
 }))
 
 router.get('/cadastros/turmas', somenteSuperadmin, rotaAsync(async (_req: AuthRequest, res: Response) => {

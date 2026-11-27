@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import api from '../api/client'
+import './AvaliacaoFormulario.css'
 
 type Turma = { id: string; escolaId: string; escola: string; turma: string; turno: string; professores: string[]; situacao: string; podeAbrir: boolean; podeEditar: boolean }
 type Aluno = { id: string; nome: string; respostas: Record<string, number>; observacao: string }
 const questoes = [
-  { id: 'desenho', titulo: '1 - Desenho', opcoes: ['Representou formas gráficas', 'Representou formas gráficas parcialmente', 'Não representou nem uma forma'] },
-  { id: 'rima', titulo: '2 - Rima', opcoes: ['Identifica as rimas', 'Identifica as rimas parcialmente', 'Não identifica'] },
-  { id: 'frase', titulo: '3 - Consciência de frase', opcoes: ['Identifica', 'Identifica parcialmente', 'Não identifica'] },
-  { id: 'letras_numeros', titulo: '4 - Letras e números', opcoes: ['Diferencia letras e números', 'Diferencia parcialmente letras e números', 'Não identifica'] },
-  { id: 'escrita', titulo: '5 - Escrita espontânea', opcoes: ['Utiliza letras', 'Escreve convencionalmente', 'Utiliza letras parcialmente', 'Não utiliza letras'] },
-  { id: 'quantidade', titulo: '6 - Quantidade (Representação)', opcoes: ['Faz correspondência quantidade e número', 'Faz correspondência quantidade e número parcialmente', 'Não faz correspondência'] },
-  { id: 'sequencia', titulo: '7 - Sequência numérica', opcoes: ['Sim', 'Não'] }
+  { id: 'nome', titulo: 'Nome', opcoes: ['Escreve o 1º nome', 'Escreve o nome completo', 'Não escreve o nome'] },
+  { id: 'desenho', titulo: 'Desenho', opcoes: ['Representou formas gráficas', 'Representou formas gráficas parcialmente', 'Não representou nem uma forma'] },
+  { id: 'rima', titulo: 'Rima', opcoes: ['Identifica as rimas', 'Identifica as rimas parcialmente', 'Não identifica'] },
+  { id: 'frase', titulo: 'Consciência de frase', opcoes: ['Identifica', 'Identifica parcialmente', 'Não identifica'] },
+  { id: 'letras_numeros', titulo: 'Letras e números', opcoes: ['Diferencia letras e números', 'Diferencia parcialmente letras e números', 'Não identifica'] },
+  { id: 'escrita', titulo: 'Escrita espontânea', instrucao: 'Conceito do processo de escrita da criança', opcoes: ['Utiliza letras', 'Escreve convencionalmente', 'Escreve Parcialmente', 'Não utiliza letras'] },
+  { id: 'quantidade', titulo: 'Quantidade (Representação)', opcoes: ['Faz correspondência quantidade e número', 'Faz correspondência quantidade e número parcialmente', 'Não faz correspondência'] },
+  { id: 'sequencia', titulo: 'Sequência numérica', opcoes: ['Sim', 'Não'] }
 ]
 
 export default function AvaliacaoFormulario({ aplicador, onVoltar }: { aplicador: boolean; onVoltar: () => void }) {
@@ -97,13 +99,15 @@ export default function AvaliacaoFormulario({ aplicador, onVoltar }: { aplicador
     {turma && !aluno && <><button onClick={carregarTurmas}>Voltar às turmas</button><h2>{turma.escola} · {turma.turma}</h2>
       <p>Confira a relação de alunos e a turma antes de registrar respostas.</p>
       {alunos.map(item => <div className="auth-card" style={{ marginBottom: 12 }} key={item.id}>
-        <strong>{item.nome}</strong><p>{Object.keys(item.respostas).length === 7 ? 'Concluído' : Object.keys(item.respostas).length || item.observacao ? 'Rascunho' : 'Não iniciado'}</p>
+        <strong>{item.nome}</strong><p>{questoes.every(questao => Object.prototype.hasOwnProperty.call(item.respostas, questao.id)) ? 'Concluído' : Object.keys(item.respostas).length || item.observacao ? 'Rascunho' : 'Não iniciado'}</p>
         <button className="primary-btn" onClick={() => { setAluno(item); setRespostas({ ...item.respostas }); setObservacao(item.observacao || ''); setMensagem('') }}>Abrir formulário</button>
       </div>)}{!alunos.length && <p>Nenhum aluno vinculado a esta turma.</p>}</>}
     {aluno && <><button onClick={() => setAluno(null)}>Voltar aos alunos</button><h2>{aluno.nome}</h2><p>{turma?.podeEditar ? 'Responda todas as questões ou salve um rascunho.' : 'Consulta das respostas.'}</p>
-      {questoes.map(questao => <fieldset className="auth-card" style={{ marginBottom: 14 }} key={questao.id}>
-        <legend>{questao.titulo}</legend>{questao.opcoes.map((opcao, indice) => <label key={opcao} style={{ display: 'block', padding: 6 }}>
-          <input type="radio" name={questao.id} checked={respostas[questao.id] === indice} disabled={!turma?.podeEditar} onChange={() => setRespostas({ ...respostas, [questao.id]: indice })} style={{ width: 'auto', marginRight: 8 }} />{opcao}</label>)}
+      {questoes.map((questao, numero) => <fieldset className="avaliacao-questao" key={questao.id}>
+        <legend><span className="avaliacao-questao-numero">{numero + 1}</span> {questao.titulo}</legend>
+        {'instrucao' in questao && <p className="avaliacao-questao-instrucao">{questao.instrucao}</p>}
+        <div className="avaliacao-opcoes">{questao.opcoes.map((opcao, indice) => <label key={opcao} className={`avaliacao-opcao${respostas[questao.id] === indice ? ' avaliacao-opcao-selecionada' : ''}`}>
+          <input type="radio" name={questao.id} checked={respostas[questao.id] === indice} disabled={!turma?.podeEditar} onChange={() => setRespostas({ ...respostas, [questao.id]: indice })} />{opcao}</label>)}</div>
       </fieldset>)}
       <div className="auth-card" style={{ marginBottom: 14 }}>
         <label htmlFor="observacao-avaliacao">Observação sobre a avaliação (opcional)</label>

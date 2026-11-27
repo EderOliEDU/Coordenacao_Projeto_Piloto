@@ -1,0 +1,71 @@
+.avaliacao-questao {
+  min-width: 0;
+  margin: 0 0 20px;
+  padding: 20px;
+  border: 1px solid #c7dced;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 3px 12px rgba(20, 65, 103, 0.08);
+}
+
+.avaliacao-questao legend {
+  padding: 0 8px;
+  color: #07477f;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.avaliacao-questao-numero {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: #075aa4;
+  color: #fff;
+  font-size: 1rem;
+}
+
+.avaliacao-questao-instrucao {
+  margin: 0 0 14px;
+  color: #486278;
+  font-size: 1rem;
+}
+
+.avaliacao-opcoes {
+  display: grid;
+  gap: 8px;
+}
+
+.avaliacao-opcao {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid #d7e4ef;
+  border-radius: 8px;
+  color: #173e5e;
+  font-size: 1.05rem;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.avaliacao-opcao:has(input:focus-visible) {
+  outline: 3px solid #83bdf0;
+  outline-offset: 2px;
+}
+
+.avaliacao-opcao-selecionada {
+  border-color: #075aa4;
+  background: #eaf4fd;
+}
+
+.avaliacao-opcao input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: #075aa4;
+}
