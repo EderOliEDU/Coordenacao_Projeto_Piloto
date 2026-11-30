@@ -132,10 +132,13 @@ export default function SuperadminPage({ avaliacao = false, onVoltar }: { avalia
   const [alunoQuery, setAlunoQuery] = useState('')
   const [alunos, setAlunos] = useState<AlunoAdmin[]>([])
   const [alunosLoading, setAlunosLoading] = useState(false)
+  const [transferindoAluno, setTransferindoAluno] = useState(false)
+  const [alunoSelecionado, setAlunoSelecionado] = useState<AlunoAdmin | null>(null)
   const [enturmacaoAlunoId, setEnturmacaoAlunoId] = useState('')
   const [enturmacaoAlunoNome, setEnturmacaoAlunoNome] = useState('')
   const [enturmacaoTurmaId, setEnturmacaoTurmaId] = useState('')
   const [enturmacoes, setEnturmacoes] = useState<EnturmacaoAluno[]>([])
+  const enturmacoesRequest = useRef(0)
   const [enturmacoesLoading, setEnturmacoesLoading] = useState(false)
   const [fases, setFases] = useState<AvaliacaoFase[]>([])
   const [novaFase, setNovaFase] = useState({
@@ -294,6 +297,8 @@ export default function SuperadminPage({ avaliacao = false, onVoltar }: { avalia
   }
 
   function selecionarAlunoParaEnturmacao(item: AlunoAdmin) {
+    if (transferindoAluno) return
+    setAlunoSelecionado(item)
     setEnturmacaoAlunoId(item.id)
     setEnturmacaoAlunoNome(item.nome || '')
     carregarEnturmacoes(item.id)
@@ -314,6 +319,7 @@ export default function SuperadminPage({ avaliacao = false, onVoltar }: { avalia
   }
 
   function carregarEnturmacoes(alunoId = enturmacaoAlunoId) {
+    const request = ++enturmacoesRequest.current
     if (!alunoId) {
       setEnturmacoes([])
       return
@@ -321,9 +327,9 @@ export default function SuperadminPage({ avaliacao = false, onVoltar }: { avalia
 
     setEnturmacoesLoading(true)
     api.get(`/superadmin/alunos/${alunoId}/turmas`)
-      .then((res) => setEnturmacoes(res.data || []))
-      .catch((err) => setError(err.response?.data?.error || 'Nao foi possivel carregar turmas do aluno'))
-      .finally(() => setEnturmacoesLoading(false))
+      .then((res) => { if (request === enturmacoesRequest.current) setEnturmacoes(res.data || []) })
+      .catch((err) => { if (request === enturmacoesRequest.current) setError(err.response?.data?.error || 'Nao foi possivel carregar turmas do aluno') })
+      .finally(() => { if (request === enturmacoesRequest.current) setEnturmacoesLoading(false) })
   }
 
   async function salvarAcesso() {
@@ -490,12 +496,37 @@ export default function SuperadminPage({ avaliacao = false, onVoltar }: { avalia
     }
   }
 
+  async function transferirAlunoSelecionado() {
+    if (!alunoSelecionado || alunoSelecionado.id !== enturmacaoAlunoId || transferindoAluno) return
+    const aluno = alunoSelecionado
+    if (!window.confirm(`Confirmar transferência para fora da rede de ${aluno.nome} (ID ${aluno.id}${aluno.inep ? `, INEP ${aluno.inep}` : ''})? Todos os vínculos com turmas e a escola atual serão removidos nos projetos que compartilham o cadastro. As avaliações e respostas serão preservadas.`)) return
+    ++enturmacoesRequest.current
+    setEnturmacoesLoading(false)
+    setTransferindoAluno(true)
+    setMessage('')
+    setError('')
+    try {
+      await api.post(`/superadmin/alunos/${aluno.id}/transferencia`, { confirmar: true })
+      setEnturmacoes([])
+      setEnturmacaoTurmaId('')
+      setAlunoSelecionado({ ...aluno, situacao: 'TRANSFERIDO' })
+      setAlunos(items => items.map(item => item.id === aluno.id ? { ...item, situacao: 'TRANSFERIDO' } : item))
+      setMessage(`Transferência de ${aluno.nome} registrada. Situação: TRANSFERIDO. Nenhuma turma vinculada.`)
+    } catch (err: any) {
+      setError(err.response?.data?.error || 'Não foi possível registrar a transferência')
+    } finally {
+      setTransferindoAluno(false)
+    }
+  }
+
   async function adicionarEnturmacao() {
     setMessage('')
     setError('')
     try {
       await api.post(`/superadmin/alunos/${enturmacaoAlunoId}/turmas`, { turmaId: enturmacaoTurmaId })
       setMessage('Turma atribuida ao aluno')
+      setAlunoSelecionado(item => item && item.id === enturmacaoAlunoId && item.situacao === 'TRANSFERIDO' ? { ...item, situacao: 'ATIVO' } : item)
+      setAlunos(items => items.map(item => item.id === enturmacaoAlunoId && item.situacao === 'TRANSFERIDO' ? { ...item, situacao: 'ATIVO' } : item))
       setEnturmacaoTurmaId('')
       carregarEnturmacoes(enturmacaoAlunoId)
     } catch (err: any) {
@@ -715,7 +746,7 @@ export default function SuperadminPage({ avaliacao = false, onVoltar }: { avalia
                   {item.situacao && <> · {item.situacao}</>}
                 </div>
               </div>
-              <button type="button" onClick={() => selecionarAlunoParaEnturmacao(item)} style={{ background: '#00b894', color: '#fff' }}>
+              <button type="button" disabled={transferindoAluno} onClick={() => selecionarAlunoParaEnturmacao(item)} style={{ background: '#00b894', color: '#fff' }}>
                 Gerenciar turmas
               </button>
             </div>
@@ -731,7 +762,8 @@ export default function SuperadminPage({ avaliacao = false, onVoltar }: { avalia
             ID do aluno
             <input
               value={enturmacaoAlunoId}
-              onChange={(event) => setEnturmacaoAlunoId(onlyDigits(event.target.value))}
+              disabled={transferindoAluno}
+              onChange={(event) => { setEnturmacaoAlunoId(onlyDigits(event.target.value)); setEnturmacaoAlunoNome(''); setAlunoSelecionado(null); setEnturmacoes([]) }}
               onBlur={() => carregarEnturmacoes()}
               placeholder="ID"
             />
@@ -745,9 +777,20 @@ export default function SuperadminPage({ avaliacao = false, onVoltar }: { avalia
               ))}
             </select>
           </label>
-          <button type="button" onClick={adicionarEnturmacao} style={{ background: '#0984e3', color: '#fff' }}>
+          <button type="button" disabled={transferindoAluno} onClick={adicionarEnturmacao} style={{ background: '#0984e3', color: '#fff' }}>
             Atribuir turma ao aluno
           </button>
+        </div>
+
+        <div style={{ marginTop: 16, padding: 12, border: '1px solid #f0d5d5', borderRadius: 8 }}>
+          <strong>Transferência para fora da rede</strong>
+          <p>Retira o aluno de todas as turmas e da escola atual e registra a situação TRANSFERIDO. O cadastro é compartilhado entre os projetos. As avaliações e respostas permanecem preservadas.</p>
+          {alunoSelecionado && <p>Aluno: {alunoSelecionado.nome} · Situação: {alunoSelecionado.situacao || 'Não informada'}</p>}
+          <button type="button" disabled={transferindoAluno || !alunoSelecionado || alunoSelecionado.id !== enturmacaoAlunoId}
+            onClick={transferirAlunoSelecionado} style={{ background: '#b33939', color: '#fff' }}>
+            {transferindoAluno ? 'Registrando transferência...' : 'Registrar transferência para fora da rede'}
+          </button>
+          {!alunoSelecionado && <p>Busque o aluno acima e clique em “Gerenciar turmas” para registrar a transferência.</p>}
         </div>
 
         <div style={{ marginTop: 14, overflowX: 'auto' }}>
@@ -777,7 +820,7 @@ export default function SuperadminPage({ avaliacao = false, onVoltar }: { avalia
                   <td style={{ padding: '10px 6px' }}>{item.turmaNome}</td>
                   <td style={{ padding: '10px 6px' }}>{item.turno || '-'}</td>
                   <td style={{ padding: '10px 6px', textAlign: 'right' }}>
-                    <button type="button" onClick={() => removerEnturmacao(item)} style={{ background: '#ff7675', color: '#fff' }}>
+                    <button type="button" disabled={transferindoAluno} onClick={() => removerEnturmacao(item)} style={{ background: '#ff7675', color: '#fff' }}>
                       Desatribuir
                     </button>
                   </td>

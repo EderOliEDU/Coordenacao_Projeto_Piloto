@@ -1,3 +1,4 @@
+import { AlunoNaoEncontrado, transferirAluno } from '../services/transferenciaAluno'
 import { Router, Response, NextFunction } from 'express'
 import { authAvaliacao, AuthRequest, getAuthenticatedCpf } from '../middleware/auth'
 import { getPgPool } from '../services/pgPool'
@@ -240,6 +241,19 @@ router.get('/cadastros/alunos', somenteSuperadmin, rotaAsync(async (req: AuthReq
   return res.json(resultado.rows)
 }))
 
+router.post('/cadastros/alunos/:alunoId/transferencia', somenteSuperadmin, rotaAsync(async (req: AuthRequest, res: Response) => {
+  const alunoId = Number(req.params.alunoId)
+  if (!Number.isSafeInteger(alunoId) || alunoId <= 0) return res.status(400).json({ error: 'Aluno inválido.' })
+  if (req.body?.confirmar !== true) return res.status(400).json({ error: 'Confirme que o aluno foi transferido para fora da rede.' })
+  try {
+    const aluno = await transferirAluno(getPgPool(), alunoId, true)
+    return res.json({ ok: true, aluno })
+  } catch (error) {
+    if (error instanceof AlunoNaoEncontrado) return res.status(404).json({ error: 'Aluno não encontrado nos cadastros do Acompanhamento Final.' })
+    throw error
+  }
+}))
+
 router.get('/cadastros/:tipo/:pessoa/turmas', somenteSuperadmin, rotaAsync(async (req: AuthRequest, res: Response) => {
   const tipo = req.params.tipo
   const pessoa = tipo === 'professores' ? req.params.pessoa.replace(/\D/g, '') : Number(req.params.pessoa)
@@ -256,12 +270,38 @@ router.post('/cadastros/:tipo/:pessoa/turmas', somenteSuperadmin, rotaAsync(asyn
   const tipo = req.params.tipo, turma = Number(req.body?.turmaId)
   const pessoa = tipo === 'professores' ? req.params.pessoa.replace(/\D/g, '') : Number(req.params.pessoa)
   if (!Number.isSafeInteger(turma) || turma <= 0 || (tipo === 'professores' && String(pessoa).length !== 11) || (tipo === 'alunos' && (!Number.isSafeInteger(pessoa) || Number(pessoa) <= 0)) || !['alunos','professores'].includes(tipo)) return res.status(400).json({ error: 'Pessoa ou turma inválida.' })
-  const turmaValida = await getPgPool().query("SELECT 1 FROM public.turmas t JOIN public.etapas et ON et.id_etapa=t.id_etapa WHERE t.id_turma=$1 AND trim(et.descricao)='5º Agrupamento'", [turma])
+  const turmaValida = await getPgPool().query(`SELECT e.nome_escola AS escola, et.descricao AS serie,
+    COALESCE(NULLIF(t.letra_turma::text,''),t.id_turma::text) AS turma, t.turno
+    FROM public.turmas t JOIN public.etapas et ON et.id_etapa=t.id_etapa
+    JOIN public.escolas e ON e.id_escola=t.id_escola
+    WHERE t.id_turma=$1 AND trim(et.descricao)='5º Agrupamento'`, [turma])
   if (!turmaValida.rowCount) return res.status(404).json({ error: 'Turma do 5º Agrupamento não encontrada.' })
   const existe = await getPgPool().query(tipo === 'professores' ? "SELECT 1 FROM public.professores WHERE regexp_replace(profissional_cpf::text,'[^0-9]','','g')=$1" : 'SELECT 1 FROM public.alunos WHERE id_aluno=$1', [pessoa])
   if (!existe.rowCount) return res.status(404).json({ error: 'Pessoa não encontrada.' })
   if (tipo === 'professores') await getPgPool().query("INSERT INTO public.atribuicao_professor(cpf_professor,id_turma) SELECT $1,$2 WHERE NOT EXISTS (SELECT 1 FROM public.atribuicao_professor WHERE regexp_replace(cpf_professor::text,'[^0-9]','','g')=$1 AND id_turma=$2)", [pessoa,turma])
-  else await getPgPool().query('INSERT INTO public.enturmacao_aluno(id_turma,id_aluno) VALUES($1,$2) ON CONFLICT DO NOTHING', [turma,pessoa])
+  else {
+    const client = await getPgPool().connect()
+    try {
+      await client.query('BEGIN')
+      const aluno = await client.query('SELECT id_aluno FROM public.alunos WHERE id_aluno=$1 FOR UPDATE', [pessoa])
+      if (!aluno.rowCount) {
+        await client.query('ROLLBACK')
+        return res.status(404).json({ error: 'Aluno não encontrado.' })
+      }
+      await client.query(`INSERT INTO public.enturmacao_aluno(id_turma,id_aluno)
+        SELECT $1,$2 WHERE NOT EXISTS (SELECT 1 FROM public.enturmacao_aluno WHERE id_turma=$1 AND id_aluno=$2)`, [turma,pessoa])
+      const dados = turmaValida.rows[0]
+      await client.query(`UPDATE public.alunos SET escola=$2,serie=$3,turma=$4,turno=$5,
+        situacao=CASE WHEN situacao='TRANSFERIDO' THEN 'ATIVO' ELSE situacao END WHERE id_aluno=$1`,
+        [pessoa,dados.escola,dados.serie,dados.turma,dados.turno])
+      await client.query('COMMIT')
+    } catch (error) {
+      await client.query('ROLLBACK')
+      throw error
+    } finally {
+      client.release()
+    }
+  }
   return res.json({ ok: true })
 }))
 

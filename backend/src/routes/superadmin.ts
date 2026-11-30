@@ -1,3 +1,4 @@
+import { AlunoNaoEncontrado, transferirAluno } from '../services/transferenciaAluno'
 import { atividadeSuperadmin, atividadeAdmin } from '../middleware/atividadeSuperadmin'
 import { registrarEvento } from '../services/auditoriaAtividades'
 import { Router, Response, NextFunction } from 'express'
@@ -742,6 +743,24 @@ router.get('/alunos/:alunoId/turmas', requireAdministrador, async (req: AuthRequ
   res.json(result.rows)
 })
 
+router.post('/alunos/:alunoId/transferencia', requireSuperadmin, async (req: AuthRequest, res: Response) => {
+  const alunoId = Number(req.params.alunoId)
+  if (!Number.isSafeInteger(alunoId) || alunoId <= 0) {
+    return res.status(400).json({ error: 'Aluno inválido' })
+  }
+  if (req.body?.confirmar !== true) {
+    return res.status(400).json({ error: 'Confirme que o aluno foi transferido para fora da rede.' })
+  }
+  try {
+    const aluno = await transferirAluno(pool, alunoId)
+    return res.json({ ok: true, aluno })
+  } catch (error) {
+    if (error instanceof AlunoNaoEncontrado) return res.status(404).json({ error: error.message })
+    console.error('Falha ao transferir aluno')
+    return res.status(500).json({ error: 'Não foi possível registrar a transferência. Nenhuma alteração foi confirmada.' })
+  }
+})
+
 router.post('/alunos/:alunoId/turmas', requireSuperadmin, async (req: AuthRequest, res: Response) => {
   const alunoId = Number(req.params.alunoId)
   const turmaId = Number(req.body?.turmaId)
@@ -751,14 +770,6 @@ router.post('/alunos/:alunoId/turmas', requireSuperadmin, async (req: AuthReques
   }
   if (!turmaId) {
     return res.status(400).json({ error: 'Informe a turma' })
-  }
-
-  const alunoRes = await pool.query(
-    `SELECT 1 FROM public.alunos WHERE id_aluno = $1 LIMIT 1`,
-    [alunoId]
-  )
-  if (alunoRes.rowCount === 0) {
-    return res.status(404).json({ error: 'Aluno nao encontrado' })
   }
 
   const turmaRes = await pool.query<{
@@ -788,30 +799,32 @@ router.post('/alunos/:alunoId/turmas', requireSuperadmin, async (req: AuthReques
   }
 
   const turma = turmaRes.rows[0]
-  await pool.query(
-    `
-    INSERT INTO public.enturmacao_aluno (id_turma, id_aluno)
-    SELECT $1, $2
-    WHERE NOT EXISTS (
-      SELECT 1
-      FROM public.enturmacao_aluno
-      WHERE id_turma = $1
-        AND id_aluno = $2
-    )
-    `,
-    [turmaId, alunoId]
-  )
-
-  await pool.query(
-    `
-    UPDATE public.alunos
-    SET escola = $2, serie = $3, turma = $4, turno = $5
-    WHERE id_aluno = $1
-    `,
-    [alunoId, turma.escola_nome, turma.etapa_descricao, turma.turma_nome, turma.turno]
-  )
-
-  res.json({ ok: true })
+  const client = await pool.connect()
+  try {
+    await client.query('BEGIN')
+    const aluno = await client.query('SELECT id_aluno FROM public.alunos WHERE id_aluno = $1 FOR UPDATE', [alunoId])
+    if (!aluno.rowCount) {
+      await client.query('ROLLBACK')
+      return res.status(404).json({ error: 'Aluno não encontrado' })
+    }
+    await client.query(`INSERT INTO public.enturmacao_aluno (id_turma, id_aluno)
+      SELECT $1, $2 WHERE NOT EXISTS (
+        SELECT 1 FROM public.enturmacao_aluno WHERE id_turma = $1 AND id_aluno = $2
+      )`, [turmaId, alunoId])
+    await client.query(`UPDATE public.alunos
+      SET escola = $2, serie = $3, turma = $4, turno = $5,
+          situacao = CASE WHEN situacao = 'TRANSFERIDO' THEN 'ATIVO' ELSE situacao END
+      WHERE id_aluno = $1`,
+      [alunoId, turma.escola_nome, turma.etapa_descricao, turma.turma_nome, turma.turno])
+    await client.query('COMMIT')
+    res.json({ ok: true })
+  } catch (error) {
+    await client.query('ROLLBACK')
+    console.error('Falha ao atribuir turma ao aluno')
+    res.status(500).json({ error: 'Não foi possível atribuir a turma ao aluno' })
+  } finally {
+    client.release()
+  }
 })
 
 router.delete('/alunos/:alunoId/turmas/:turmaId', requireSuperadmin, async (req: AuthRequest, res: Response) => {
