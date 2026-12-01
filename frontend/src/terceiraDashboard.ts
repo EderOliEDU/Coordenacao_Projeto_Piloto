@@ -62,7 +62,7 @@ export function pizzaDashboard(d:DashboardData,item:string,scope:{escola:number|
   if(item==='LEITURA_CRIANCAS') {
     const rs=(d.leituraCriancasTurmas??[]).filter(p=>ids.has(p.turmaId)&&p.nota!==null)
       .map(p=>({...p,perfil:p.perfil==='LE_AUTONOMIA'?'DECODIFICA':p.perfil}))
-    const categorias=[['NAO_UTILIZA_SONS','Pré-alfabética'],['UTILIZA_ALGUNS_SONS','Alfabética parcial'],['DECODIFICA','Alfabética completa'],['NAO_RESPONDEU','Não leu']]
+    const categorias=[['NAO_UTILIZA_SONS','Pré-alfabética'],['UTILIZA_ALGUNS_SONS','Alfabética parcial'],['DECODIFICA','Alfabética completa'],['LE_AUTONOMIA','Alfabética consolidada'],['NAO_RESPONDEU','Não leu']]
     const classificados=rs.filter(p=>categorias.some(([c])=>c===p.perfil))
     const avaliadas=classificados.reduce((s,p)=>s+p.n,0),base=turmas.reduce((s,t)=>s+t.base,0)
     return {base,avaliadas,ausentes:Math.max(0,base-avaliadas),resultados:categorias.map(([codigo,descricao])=>{

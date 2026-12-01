@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="210" viewBox="80 60 300 210" role="img" aria-labelledby="titulo"><title id="titulo">Instrução Fônica</title><rect x="80" y="60" width="300" height="210" rx="24" fill="#FFFFFF" /><g transform="translate(88 91)">
+    <path d="M30 118 C68 92, 111 92, 152 116 V132 C108 108, 68 108, 30 128 Z" fill="#006BDB" />
+    <path d="M154 116 C195 92, 238 92, 276 118 V128 C238 108, 198 108, 154 132 Z" fill="#0084F0" />
+    <path d="M30 136 C78 121, 113 123, 152 143" fill="none" stroke="#0A2C8F" stroke-width="12" stroke-linecap="round" />
+    <path d="M154 143 C193 123, 228 121, 276 136" fill="none" stroke="#0A2C8F" stroke-width="12" stroke-linecap="round" />
+    <path d="M152 116 Q153 128 153 143" fill="none" stroke="#0A2C8F" stroke-width="6" stroke-linecap="round" />
+  </g>
+
+
+  <g transform="translate(118 47)">
+    <path d="M103 34 C152 34, 191 66, 191 106 C191 144, 158 175, 115 178 L101 201 L87 176 C42 169, 9 139, 9 106 C9 66, 54 34, 103 34 Z" fill="#FFFFFF" stroke="#0A2C8F" stroke-width="9" />
+    <rect x="51" y="100" width="13" height="42" rx="7" fill="#F04A24" />
+    <rect x="77" y="77" width="13" height="88" rx="7" fill="#FFB300" />
+    <rect x="103" y="93" width="13" height="58" rx="7" fill="#00A65A" />
+    <rect x="129" y="106" width="13" height="32" rx="7" fill="#0078E8" />
+  </g>
+
+
+  </svg>
