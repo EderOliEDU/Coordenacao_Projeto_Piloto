@@ -1,0 +1,19 @@
+/* Navegação comum do Instrução Fônica, baseada no relatório da terceira avaliação.
+   A classe fica somente no AppLayout do Fônica; não altera páginas nem o Percurso. */
+.pif-layout.pif-fonica-navigation { --menu-width: 228px; }
+.pif-layout.pif-fonica-navigation.pif-compacto { --menu-width: 76px; }
+.pif-fonica-navigation .pif-sidebar{background:linear-gradient(160deg,#183e5d,#102c44);border:0;color:#fff}
+.pif-fonica-navigation .pif-brand{color:white;border-bottom:1px solid #ffffff1c;min-height:96px}
+.pif-fonica-navigation .pif-brand small,.pif-fonica-navigation .pif-usuario small{color:#b6c7d7}
+.pif-fonica-navigation .pif-menu-link{color:#d5e1eb;font-size:13px;font-weight:400;border-radius:5px}
+.pif-fonica-navigation .pif-menu-link:hover{background:#ffffff0d}
+.pif-fonica-navigation .pif-menu-link.pif-ativo{color:white;background:#ffffff12;box-shadow:inset 3px 0 #f3ad27}
+.pif-fonica-navigation .pif-grupo-titulo{color:#9fb5c8}
+.pif-fonica-navigation .pif-toggle{color:#c3d5e5;background:#ffffff0c}
+.pif-fonica-navigation .pif-menu-footer{border-color:#ffffff1c}
+.pif-fonica-navigation .pif-header{background:#f5f7fa;border-bottom:1px solid #dce3ea;font-size:13px}
+
+.pif-fonica-navigation .pif-sidebar :is(a, button):focus-visible {
+  outline: 3px solid #f3ad27;
+  outline-offset: 2px;
+}

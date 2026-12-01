@@ -1,15 +1,5 @@
-/* Tema restrito ao novo dashboard; a página antiga mantém sua apresentação. */
+/* Organização específica do relatório. A navegação é compartilhada em FonicaNavigation.css. */
 .pif-layout.pif-dashboard-theme{--menu-width:228px;background:#e9edf2}
-.pif-dashboard-theme .pif-sidebar{background:linear-gradient(160deg,#183e5d,#102c44);border:0;color:#fff}
-.pif-dashboard-theme .pif-brand{color:white;border-bottom:1px solid #ffffff1c;min-height:96px}
-.pif-dashboard-theme .pif-brand small,.pif-dashboard-theme .pif-usuario small{color:#b6c7d7}
-.pif-dashboard-theme .pif-menu-link{color:#d5e1eb;font-size:13px;font-weight:400;border-radius:5px}
-.pif-dashboard-theme .pif-menu-link:hover{background:#ffffff0d}
-.pif-dashboard-theme .pif-menu-link.pif-ativo{color:white;background:#ffffff12;box-shadow:inset 3px 0 #f3ad27}
-.pif-dashboard-theme .pif-grupo-titulo{color:#9fb5c8}
-.pif-dashboard-theme .pif-toggle{color:#c3d5e5;background:#ffffff0c}
-.pif-dashboard-theme .pif-menu-footer{border-color:#ffffff1c}
-.pif-dashboard-theme .pif-header{background:#f5f7fa;border-bottom:1px solid #dce3ea;font-size:13px}
 .pif-dashboard-theme .pif-etapa-banner{display:none}
 .pif-layout.pif-dashboard-theme.pif-compacto{--menu-width:76px}
 .td-dashboard{--td-navy:#1b4260;--td-gold:#f1ad27;--td-muted:#788997;--td-line:#e8edf2;padding:32px;max-width:1720px;margin:auto;color:#243f54;font-family:Inter,'Segoe UI',sans-serif}
