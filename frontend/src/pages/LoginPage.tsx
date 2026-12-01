@@ -18,6 +18,10 @@ export default function LoginPage() {
   projetoAtual.current = projeto
 
   useEffect(() => {
+    document.title = avaliacao ? 'Percurso de transição' : 'Projeto - Instrução Fônica'
+  }, [avaliacao])
+
+  useEffect(() => {
     setLogin('')
     setPassword('')
     setError('')
@@ -56,19 +60,19 @@ export default function LoginPage() {
         <p>Ambiente de acompanhamento pedagógico da Educação Infantil na rede municipal de Rondonópolis.</p>
         <nav aria-label="Projetos" style={{ display: 'grid', gap: 12, marginTop: 26 }}>
           <Link to="/login?projeto=fonica" aria-current={fonica ? 'page' : undefined} style={{ color: 'white', fontSize: 28, fontWeight: 700 }}>Projeto Instrução Fônica</Link>
-          <Link to="/login?projeto=avaliacao" aria-current={avaliacao ? 'page' : undefined} style={{ color: 'white', fontSize: 28, fontWeight: 700 }}>Acompanhamento final</Link>
+          <Link to="/login?projeto=avaliacao" aria-current={avaliacao ? 'page' : undefined} style={{ display: 'block', width: 'min(100%, 340px)' }}><img src="/logo_percurso_transicao.png" alt="Percurso de transição" style={{ display: 'block', width: '100%', height: 'auto' }} /></Link>
         </nav>
         {!fonica && !avaliacao && <p>Selecione o projeto para acessar o sistema.</p>}
       </section>
 
       {(fonica || avaliacao) && <section className="auth-panel">
         <div className="auth-panel-inner">
-          {!avaliacao && <img className="login-project-logo" src="/logo_instrucao_fonica.svg" alt="Projeto Instrução Fônica" />}
+          <img className="login-project-logo" src={avaliacao ? '/logo_percurso_transicao.png' : '/logo_instrucao_fonica.svg'} alt={avaliacao ? 'Percurso de transição' : 'Projeto Instrução Fônica'} />
           <div className="auth-card">
           <Link to="/login">← Voltar à escolha do projeto</Link>
           <p className="eyebrow">Prefeitura Municipal de Rondonópolis</p>
           <h2>Acesso ao sistema</h2>
-          <p>{avaliacao ? 'Acompanhamento final' : 'Projeto Instrução Fônica'}</p>
+          <p>{avaliacao ? 'Percurso de transição' : 'Projeto Instrução Fônica'}</p>
           <p className="hint">Informe o CPF somente com números. No primeiro acesso, deixe a senha em branco para receber o link de cadastro no e-mail corporativo.</p>
 
           <form onSubmit={handleSubmit}>

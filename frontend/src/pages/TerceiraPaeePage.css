@@ -1,0 +1,23 @@
+/* A lista individual usa fluxo normal; a grade compacta é exclusiva do dashboard. */
+.pif-layout.pif-paee-theme #conteudo-principal{height:auto;min-height:calc(100dvh - 58px);display:block}
+.td-paee-page{width:100%;min-width:0;max-width:1720px;margin:0 auto;padding:24px;color:#243f54;font-family:Inter,'Segoe UI',sans-serif;line-height:1.6}
+.td-paee-page *{box-sizing:border-box}
+.td-paee-heading{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px 24px;margin-bottom:20px}
+.td-paee-heading h1{margin:0;font-size:24px;line-height:1.35;flex:1 1 380px}
+.td-paee-heading a{flex:0 1 auto;line-height:1.6}
+.td-paee-intro{padding:18px 20px;background:#fff;border:1px solid #dce3ea;border-radius:8px;margin-bottom:20px}
+.td-paee-intro p{margin:0 0 14px;line-height:1.6}
+.td-paee-weights{display:flex;flex-wrap:wrap;gap:8px 16px;list-style:none;margin:0;padding:0}
+.td-paee-weights li{padding:3px 8px;background:#f0f4f8;border-radius:4px;white-space:nowrap}
+.td-paee-filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:end;gap:16px;padding:18px 20px;background:#fff;border:1px solid #dce3ea;border-radius:8px;margin-bottom:20px}
+.td-paee-filters label{display:flex;flex-direction:column;gap:6px;min-width:0;margin:0;font-weight:600}
+.td-paee-filters select,.td-paee-filters input{display:block;width:100%;min-width:0;min-height:42px;margin:0;padding:10px 12px;font:inherit;font-weight:400;border:1px solid #ccd7e2;border-radius:5px;background:#fff}
+.td-paee-filters button{min-height:42px;margin:0;padding:10px 18px;border:0;border-radius:5px;font:inherit;background:#234d6b;color:#fff;cursor:pointer}
+.td-paee-filters button:disabled{opacity:.55;cursor:default}
+.td-paee-page .td-table-scroll{max-height:65vh;background:#fff;border:1px solid #dce3ea;border-radius:8px;margin:16px 0 20px}
+.td-paee-page .td-data table{font-size:12px;margin:0}
+.td-paee-page .td-data caption{padding:12px}
+.td-paee-page .td-data td,.td-paee-page .td-data th{padding:12px;vertical-align:top}
+.td-paee-page details{padding:16px 20px;background:#fff;border:1px solid #dce3ea;border-radius:8px}
+.td-paee-page details summary{cursor:pointer;font-weight:600}
+@media(max-width:760px){.td-paee-page{padding:16px}.td-paee-heading h1{font-size:21px;flex-basis:100%}.td-paee-filters{grid-template-columns:minmax(0,1fr)}.td-paee-intro,.td-paee-filters{padding:16px}.td-paee-filters button{width:100%}}

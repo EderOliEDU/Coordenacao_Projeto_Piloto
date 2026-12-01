@@ -103,12 +103,13 @@ export function avaliarTerceiraAvaliacao(d: Awaited<ReturnType<typeof carregarGr
 export async function carregarRelatorioTerceiraAvaliacao(escolaId?: number, turmaId?: number) {
   const faseId = Number(process.env.TERCEIRA_AVALIACAO_FASE_ID || '3')
   if (!Number.isSafeInteger(faseId) || faseId <= 0) throw new Error('Configuração da terceira fase inválida.')
-  const d = await carregarGraficosAplicador({ faseId, escolaId, turmaId, unicaConcluidaPorAluno: true, incluirPendenciasIndice: true })
+  const d = await carregarGraficosAplicador({ faseId, escolaId, turmaId, unicaConcluidaPorAluno: true, incluirPendenciasIndice: true, publicoPaee: 'excluir' })
   return { ...avaliarTerceiraAvaliacao(d),
     indiceQ1Q5Turmas: d.indiceQ1Q5Turmas.map(t => ({
       ...t, turma: t.turma.split(' · ')[0],
       professoras: [...new Set(d.classificacaoTurmas.filter(c => c.turmaId === t.turmaId).flatMap(c => c.professoras))],
     })),
+    exclusaoPaee: 'PAEE = Sim em qualquer fase nas escolas PJINSTFONI. Respostas preservadas.',
     filtros: d.filtros, geradoEm: d.geradoEm,
     referenciasQ1Q5: d.referenciasQ1Q5,
     resumoProjeto: d.resumoProjeto,
@@ -119,6 +120,14 @@ export async function carregarRelatorioTerceiraAvaliacao(escolaId?: number, turm
     pendenciasIndiceAlfabetico: d.pendenciasIndiceAlfabetico,
     conscienciaParticipantesTurmas: d.conscienciaParticipantesTurmas,
     leituraCriancasTurmas: d.leituraCriancasTurmas,
+    criancasVogaisTurmas: d.criancasVogaisTurmas,
     professorasTurma: turmaId ? [...new Set(d.classificacaoTurmas.filter(t => t.turmaId === turmaId).flatMap(t => t.professoras))] : [],
   }
+}
+
+export async function carregarRelatorioPaee() {
+  const faseId=Number(process.env.TERCEIRA_AVALIACAO_FASE_ID || '3')
+  if(!Number.isSafeInteger(faseId)||faseId<=0)throw new Error('Configuração da terceira fase inválida.')
+  const d=await carregarGraficosAplicador({faseId,unicaConcluidaPorAluno:true,publicoPaee:'somente'})
+  return {faseId,geradoEm:d.geradoEm,criancas:d.individuaisPaee??[]}
 }

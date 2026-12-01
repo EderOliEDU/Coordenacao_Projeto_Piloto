@@ -6,6 +6,7 @@ import { createBrowserRouter, createRoutesFromElements, RouterProvider, Route, N
 import AppLayout, { EncerrarSessao } from './components/AppLayout'
 import AplicadorAcompanhamentoPage from './pages/AplicadorAcompanhamentoPage'
 import AplicadorGraficosPage from './pages/AplicadorGraficosPage'
+import TerceiraPaeePage from './pages/TerceiraPaeePage'
 import TerceiraDashboardPage from './pages/TerceiraDashboardPage'
 import LoginPage from './pages/LoginPage'
 import AvaliacaoInicioPage from './pages/AvaliacaoInicioPage'
@@ -126,6 +127,7 @@ const router = createBrowserRouter(createRoutesFromElements(
         <Route path="/superadmin/atividades" element={<RequireSuperadmin><AtividadesSuperadminPage /></RequireSuperadmin>} />
         <Route path="/superadmin/atividades/iniciar" element={<RequireSuperadmin><ConfirmarAtividade><IniciarAtividadeSuperadmin /></ConfirmarAtividade></RequireSuperadmin>} />
         <Route path="/logout" element={<EncerrarSessao />} />
+        <Route path="/admin/aplicador/relatorio-terceira-paee" element={<RequireAdministrador><TerceiraPaeePage /></RequireAdministrador>} />
         <Route path="/admin/aplicador/relatorio-terceira" element={<RequireAdministrador><TerceiraDashboardPage /></RequireAdministrador>} />
         <Route path="/aplicador/graficos" element={<RequireAdministrador><AplicadorGraficosPage /></RequireAdministrador>} />
         <Route path="/admin/aplicador/graficos" element={<RequireAdministrador><AplicadorGraficosPage /></RequireAdministrador>} />

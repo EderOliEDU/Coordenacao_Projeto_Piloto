@@ -4,6 +4,7 @@ export interface Distribuicao {turmaId:number;item:string;categoria:string;n:num
 export interface GrupoDashboard {id:number;escolaId:number;nome:string;subtitulo:string;base:number;avaliadas:number;n:number;valor:number|null}
 export interface IndiceAlfabeticoTurma {turmaId:number;versao:string;base:number;completas:number;incompletas:number;notas:(number|null)[];mediaExata:number|null;validasPorQuestao:number[]}
 export interface DashboardData {
+  criancasVogaisTurmas?:{turmaId:number;total:number;A:number;E:number;I:number;O:number;U:number;semAcertos:number;semAcertosIncompletas:number;semRespostas:number}[];
   pendenciasIndiceAlfabetico?:{turmaId:number;alunoId:number;aplicacaoId:number;nome:string;questoes:{questao:string;motivo:string}[]}[];
   leituraCriancasTurmas?:{turmaId:number;nota:number|null;registros:number;naoLeu?:boolean|null;perfil?:string|null;n:number}[];
   conscienciaParticipantesTurmas?:{turmaId:number;participantes:number;mediaExata:number|null}[];
@@ -60,7 +61,8 @@ export function pizzaDashboard(d:DashboardData,item:string,scope:{escola:number|
   const ids=new Set(turmas.map(t=>t.turmaId))
   if(item==='LEITURA_CRIANCAS') {
     const rs=(d.leituraCriancasTurmas??[]).filter(p=>ids.has(p.turmaId)&&p.nota!==null)
-    const categorias=[['NAO_UTILIZA_SONS','Pré-alfabética'],['UTILIZA_ALGUNS_SONS','Alfabética parcial'],['DECODIFICA','Alfabética completa'],['LE_AUTONOMIA','Alfabética consolidada'],['NAO_RESPONDEU','Não leu']]
+      .map(p=>({...p,perfil:p.perfil==='LE_AUTONOMIA'?'DECODIFICA':p.perfil}))
+    const categorias=[['NAO_UTILIZA_SONS','Pré-alfabética'],['UTILIZA_ALGUNS_SONS','Alfabética parcial'],['DECODIFICA','Alfabética completa'],['NAO_RESPONDEU','Não leu']]
     const classificados=rs.filter(p=>categorias.some(([c])=>c===p.perfil))
     const avaliadas=classificados.reduce((s,p)=>s+p.n,0),base=turmas.reduce((s,t)=>s+t.base,0)
     return {base,avaliadas,ausentes:Math.max(0,base-avaliadas),resultados:categorias.map(([codigo,descricao])=>{
@@ -118,4 +120,12 @@ export function gruposDesempenho(d:DashboardData):GrupoDashboard[] {
   return desempenhoAlfabetico(d).map(t=>({id:t.turmaId,escolaId:t.escolaId,
     nome:t.escola+' · '+t.turma,subtitulo:t.professoras?.join(' · ')||'Professora não informada',
     valor:t.valor,n:t.valor??0,avaliadas:t.valor===null?0:1,base:1}))
+}
+
+export function criancasVogaisDashboard(d:DashboardData,scope:{escola:number|null;turma:number|null}) {
+  const ids=new Set(d.pontuacaoTurmasProjeto.filter(t=>(!scope.escola||t.escolaId===scope.escola)&&(!scope.turma||t.turmaId===scope.turma)).map(t=>t.turmaId))
+  const rows=d.criancasVogaisTurmas?.filter(r=>ids.has(r.turmaId))
+  if(!rows)return null
+  const keys=['total','A','E','I','O','U','semAcertos','semAcertosIncompletas','semRespostas'] as const
+  return Object.fromEntries(keys.map(k=>[k,rows.reduce((s,r)=>s+r[k],0)])) as Record<typeof keys[number],number>
 }

@@ -157,15 +157,17 @@ test('leitura por criança: médias 67 e 100 têm pesos iguais mesmo com 10 e 2 
  assert.equal(ts.find(t=>t.id===2).valor,0);assert.equal(ts.find(t=>t.id===3).valor,null)
  assert.equal(r(ts,true).media,167/3)
  const p=modulo.exports.pizzaDashboard(x,'LEITURA_CRIANCAS',{escola:10,turma:1})
- assert.deepEqual([p.base,p.avaliadas,p.ausentes],[4,2,2]);assert.deepEqual(p.resultados.map(r=>r.n),[0,0,1,1,0])
+ assert.deepEqual([p.base,p.avaliadas,p.ausentes],[4,2,2]);assert.deepEqual(p.resultados.map(r=>r.n),[0,0,2,0])
  assert.equal(p.resultados.reduce((s,r)=>s+r.n,0),2)
+ assert.equal(p.resultados.find(r=>r.codigo==='DECODIFICA').percentual,100)
+ assert.ok(!p.resultados.some(r=>r.codigo==='LE_AUTONOMIA'))
  assert.equal(modulo.exports.PAINEIS.find(p=>p.id==='leitura').unidade,'pontos')
 })
 
 test('pizza distingue não leu de pré-alfabética e ausência sem duplicar criança',()=>{
  const x=d();x.leituraCriancasTurmas=[{turmaId:1,nota:0,registros:2,naoLeu:true,perfil:'NAO_RESPONDEU',n:1},{turmaId:1,nota:0,registros:2,naoLeu:false,perfil:'NAO_UTILIZA_SONS',n:1},{turmaId:1,nota:null,registros:0,naoLeu:null,n:2}]
  const p=modulo.exports.pizzaDashboard(x,'LEITURA_CRIANCAS',{escola:10,turma:1})
- assert.deepEqual(p.resultados.map(r=>r.n),[1,0,0,0,1]);assert.equal(p.avaliadas,2);assert.equal(p.ausentes,2)
+ assert.deepEqual(p.resultados.map(r=>r.n),[1,0,0,1]);assert.equal(p.avaliadas,2);assert.equal(p.ausentes,2)
 })
 
 test('pizza Nome detalha Escreve, Não escreve e tipo não informado por criança e preserva critério das colunas',()=>{

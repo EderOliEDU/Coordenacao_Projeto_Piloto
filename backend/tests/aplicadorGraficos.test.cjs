@@ -11,7 +11,7 @@ const report = require('../dist/services/relatorioTerceiraAvaliacao')
 test('API exige autenticação e administrador e valida filtros antes da consulta', async () => {
   process.env.JWT_SECRET = 'graficos-test-only'
   const saved = { pool: pool.getPgPool, profile: permissions.usuarioTemPerfil, admin: permissions.isAdministrador,
-    active: sessions.sessionIsActive, load: service.carregarGraficosAplicador, report: report.carregarRelatorioTerceiraAvaliacao }
+    active: sessions.sessionIsActive, load: service.carregarGraficosAplicador, report: report.carregarRelatorioTerceiraAvaliacao, paee: report.carregarRelatorioPaee }
   let loads = 0
   pool.getPgPool = () => ({})
   permissions.usuarioTemPerfil = async () => false
@@ -19,6 +19,7 @@ test('API exige autenticação e administrador e valida filtros antes da consult
   sessions.sessionIsActive = async () => true
   service.carregarGraficosAplicador = async filters => { loads++; return { filtros: filters } }
   report.carregarRelatorioTerceiraAvaliacao = async (escolaId, turmaId) => ({ escolaId, turmaId, protocolo: 'V1' })
+  report.carregarRelatorioPaee = async () => ({criancas: [{alunoId:1,nome:'Criança teste'}]})
   const app = express(); app.use('/api/superadmin', require('../dist/routes/superadmin').default)
   const server = await new Promise(resolve => { const s = app.listen(0, '127.0.0.1', () => resolve(s)) })
   const get = (query = '', perms) => fetch(`http://127.0.0.1:${server.address().port}/api/superadmin/aplicador/graficos${query}`, {
@@ -40,6 +41,13 @@ test('API exige autenticação e administrador e valida filtros antes da consult
     assert.equal((await fetch(url, { headers })).status, 403)
     headers.Authorization = `Bearer ${jwt.sign({ cpf: '00000000000', sid: 'test', projeto: 'PJINSTFONI', permissoes: { administrador: true } }, process.env.JWT_SECRET)}`
     for (const q of ['?faseId=1', '?versao=1', '?escolaId=0', '?escolaId=1&escolaId=2', '?turmaId=1', '?escolaId=7&turmaId=-1']) assert.equal((await fetch(url + q, { headers })).status, 400)
+    const paeeUrl=url+'-paee'
+    assert.equal((await fetch(paeeUrl)).status,401)
+    const denied={Authorization:`Bearer ${jwt.sign({cpf:'00000000000',sid:'test',projeto:'PJINSTFONI',permissoes:{aplicador:true}},process.env.JWT_SECRET)}`}
+    assert.equal((await fetch(paeeUrl,{headers:denied})).status,403)
+    const paeeRes=await fetch(paeeUrl,{headers})
+    assert.equal(paeeRes.status,200);assert.equal(paeeRes.headers.get('cache-control'),'no-store')
+    assert.equal((await paeeRes.json()).criancas.length,1)
     const rr = await fetch(url + '?escolaId=7&turmaId=8', { headers })
     assert.equal(rr.status, 200); const result = await rr.json(); assert.equal(result.escolaId, 7); assert.equal(result.turmaId, 8)
 
@@ -47,7 +55,7 @@ test('API exige autenticação e administrador e valida filtros antes da consult
     await new Promise(resolve => server.close(resolve))
     pool.getPgPool = saved.pool; permissions.usuarioTemPerfil = saved.profile; permissions.isAdministrador = saved.admin
     sessions.sessionIsActive = saved.active; service.carregarGraficosAplicador = saved.load
-    report.carregarRelatorioTerceiraAvaliacao = saved.report
+    report.carregarRelatorioTerceiraAvaliacao = saved.report; report.carregarRelatorioPaee = saved.paee
   }
 })
 

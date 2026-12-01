@@ -75,9 +75,13 @@ test('Gráficos com PostgreSQL real: totais, versões, Q2 sem duplicação e fil
       assert.ok(selected.classificacaoTurmas.every(t => t.versao === v.versao))
       assert.ok(selected.leitura.every(r => r.versao === v.versao && r.comMetadadosAudio <= r.n))
     }
+    const idsPaee = (await pool.query(`SELECT DISTINCT nc.id_aluno FROM public.aluno_necessidades_contexto nc
+      JOIN public.turmas t ON t.id_turma=nc.id_turma JOIN public.escolas e ON e.id_escola=t.id_escola
+      WHERE nc.paee IS TRUE AND e.projeto='PJINSTFONI'`)).rows.map(r=>r.id_aluno)
     const relatorio = await carregarRelatorioTerceiraAvaliacao()
-    const unicas = await pool.query(`SELECT count(DISTINCT id_aluno)::int AS n FROM public.avaliacao_aplicador_aplicacoes
-      WHERE id_fase=$1 AND status='CONCLUIDA'`, [relatorio.filtros.faseId])
+    const unicas = await pool.query(`SELECT count(DISTINCT a.id_aluno)::int AS n FROM public.avaliacao_aplicador_aplicacoes a
+      JOIN public.turmas t USING(id_turma) JOIN public.escolas e ON e.id_escola=t.id_escola JOIN public.etapas et ON et.id_etapa=t.id_etapa
+      WHERE a.id_fase=$1 AND a.status='CONCLUIDA' AND e.projeto='PJINSTFONI' AND et.projeto='PJINSTFONI' AND NOT(a.id_aluno=ANY($2::int[]))`, [relatorio.filtros.faseId,idsPaee])
     assert.equal(relatorio.base, unicas.rows[0].n)
     const indice = relatorio.indiceQ1Q5
     assert.equal(indice.base,relatorio.base)
@@ -99,12 +103,12 @@ test('Gráficos com PostgreSQL real: totais, versões, Q2 sem duplicação e fil
         ))::int AS avaliadas
         FROM public.enturmacao_aluno ea JOIN public.alunos al USING(id_aluno)
         JOIN public.turmas t USING(id_turma) JOIN public.escolas e USING(id_escola) JOIN public.etapas et USING(id_etapa)
-        WHERE e.projeto='PJINSTFONI' AND et.projeto='PJINSTFONI' AND t.id_etapa=$2`,[relatorio.filtros.faseId,id])
+        WHERE e.projeto='PJINSTFONI' AND et.projeto='PJINSTFONI' AND t.id_etapa=$2 AND NOT(ea.id_aluno=ANY($3::int[]))`,[relatorio.filtros.faseId,id,idsPaee])
       assert.deepEqual([resumo.total,resumo.avaliadas,resumo.escolas],[cadastro.rows[0].total,cadastro.rows[0].avaliadas,cadastro.rows[0].escolas])
       assert.equal(resumo.naoAvaliadas,resumo.total-resumo.avaliadas)
       const esperado=await pool.query(`WITH ultimas AS (SELECT DISTINCT ON(id_aluno) * FROM public.avaliacao_aplicador_aplicacoes WHERE id_fase=$1 AND status='CONCLUIDA' ORDER BY id_aluno,concluido_em DESC NULLS LAST,id_aplicacao DESC)
         SELECT count(*)::int AS n FROM ultimas a JOIN public.turmas t USING(id_turma) JOIN public.escolas e USING(id_escola) JOIN public.etapas et USING(id_etapa)
-        WHERE e.projeto='PJINSTFONI' AND et.projeto='PJINSTFONI' AND t.id_etapa=$2`,[relatorio.filtros.faseId,id])
+        WHERE e.projeto='PJINSTFONI' AND et.projeto='PJINSTFONI' AND t.id_etapa=$2 AND NOT(a.id_aluno=ANY($3::int[]))`,[relatorio.filtros.faseId,id,idsPaee])
       assert.equal(relatorio.pontuacaoTurmasProjeto.filter(t=>t.agrupamentoId===id).reduce((s,t)=>s+t.base,0),esperado.rows[0].n)
     }
     assert.ok(relatorio.pontuacaoTurmasProjeto.every(t=>[4,5].includes(t.agrupamentoId)))
@@ -117,7 +121,7 @@ test('Gráficos com PostgreSQL real: totais, versões, Q2 sem duplicação e fil
       FROM public.enturmacao_aluno ea JOIN public.alunos al USING(id_aluno)
       JOIN public.turmas t USING(id_turma) JOIN public.escolas e USING(id_escola) JOIN public.etapas et USING(id_etapa)
       LEFT JOIN (SELECT DISTINCT id_aluno FROM public.avaliacao_aplicador_aplicacoes WHERE id_fase=$1 AND status='CONCLUIDA') a ON a.id_aluno=ea.id_aluno
-      WHERE e.projeto='PJINSTFONI' AND et.projeto='PJINSTFONI'`,[relatorio.filtros.faseId])
+      WHERE e.projeto='PJINSTFONI' AND et.projeto='PJINSTFONI' AND NOT(ea.id_aluno=ANY($2::int[]))`,[relatorio.filtros.faseId,idsPaee])
     assert.deepEqual([rp.total,rp.avaliadas,rp.escolas],[cadastro.rows[0].total,cadastro.rows[0].avaliadas,cadastro.rows[0].escolas])
 
     const conferirPizzas=report=>{
@@ -189,16 +193,17 @@ test('Gráficos com PostgreSQL real: totais, versões, Q2 sem duplicação e fil
         (SELECT jsonb_agg(jsonb_build_object('vogal',v.vogal,'acertou',v.acertou))
          FROM public.avaliacao_aplicador_vogais v JOIN public.avaliacao_aplicador_perguntas p USING(id_pergunta)
          WHERE v.id_aplicacao=a.id_aplicacao AND p.codigo='ALITERACAO') AS vogais
-      FROM ultimas a`,[relatorio.filtros.faseId])
+      FROM ultimas a JOIN public.turmas t USING(id_turma) JOIN public.escolas e ON e.id_escola=t.id_escola JOIN public.etapas et ON et.id_etapa=t.id_etapa
+      WHERE e.projeto='PJINSTFONI' AND et.projeto='PJINSTFONI' AND NOT(a.id_aluno=ANY($2::int[]))`,[relatorio.filtros.faseId,idsPaee])
     const escores=[], referenciaPorTurma=new Map(), referenciaPorEscola=new Map()
     for(const row of individuais.rows){
       const pontos=['RIMAS','CONSCIENCIA_PALAVRAS','CONSCIENCIA_SILABICA','RELACAO_LETRA_SOM'].map(c=>{
         const rs=(row.respostas||[]).filter(r=>r.questao===c)
         return rs.length===1 && ['SIM','NAO'].includes(rs[0].resposta) ? Number(rs[0].resposta==='SIM') : null
       })
-      const vs=(row.vogais||[]).filter(v=>'AEIOU'.split('').includes(v.vogal))
-      if(pontos.some(v=>v===null)||vs.length!==5||new Set(vs.map(v=>v.vogal)).size!==5||vs.some(v=>typeof v.acertou!=='boolean'))continue
-      const score=(pontos.reduce((a,b)=>a+b,0)+vs.filter(v=>v.acertou).length/5)/5*100
+      const vs=(row.vogais||[]).filter(v=>'AEIOU'.split('').includes(v.vogal) && typeof v.acertou==='boolean')
+      if(pontos.some(v=>v===null)||!vs.length||new Set(vs.map(v=>v.vogal)).size!==vs.length)continue
+      const score=(pontos.reduce((a,b)=>a+b,0)+vs.filter(v=>v.acertou).length/vs.length)/5*100
       escores.push(score)
       for(const [mapa,id] of [[referenciaPorTurma,row.id_turma],[referenciaPorEscola,row.escola_id]]){
         if(!mapa.has(id))mapa.set(id,[])
@@ -212,7 +217,7 @@ test('Gráficos com PostgreSQL real: totais, versões, Q2 sem duplicação e fil
     assert.equal(relatorio.protocolo.codigo, 'TERCEIRA-AVALIACAO-V1')
     const q7 = relatorio.linhas.find(l => l.item === 'Q7')
     for (const [campo, codigo] of [['semApoio','SEM_APOIO'],['comApoio','COM_APOIO']]) {
-      assert.equal(q7.detalhesNome.reduce((s,r) => s+r[campo],0), q7.resultados.find(r => r.codigo === codigo).n)
+      assert.equal(q7.detalhesNome.reduce((s,r) => s+r[campo],0), (q7.resultados.find(r => r.codigo === codigo)?.n ?? 0))
     }
 
     assert.ok(relatorio.linhas.every(l => l.avaliadas + l.ausentes === l.base))
@@ -255,7 +260,7 @@ test('Gráficos com PostgreSQL real: totais, versões, Q2 sem duplicação e fil
         const expectedTurma = await pool.query(`WITH unicas AS (
           SELECT DISTINCT ON (id_aluno) id_aluno,id_turma FROM public.avaliacao_aplicador_aplicacoes
           WHERE id_fase=$1 AND status='CONCLUIDA' ORDER BY id_aluno,concluido_em DESC NULLS LAST,id_aplicacao DESC)
-          SELECT count(*)::int AS n FROM unicas WHERE id_turma=$2`, [relatorio.filtros.faseId, turma.id])
+          SELECT count(*)::int AS n FROM unicas WHERE id_turma=$2 AND NOT(id_aluno=ANY($3::int[]))`, [relatorio.filtros.faseId, turma.id,idsPaee])
         assert.equal(turmaReport.base, expectedTurma.rows[0].n)
         conferirGrupos(turmaReport,turmaReport.indiceQ1Q5Turmas)
         const scoresTurma=referenciaPorTurma.get(turma.id)||[]

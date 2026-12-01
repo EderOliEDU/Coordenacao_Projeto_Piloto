@@ -30,6 +30,12 @@ export default function AvaliacaoInicioPage() {
   const [aberto, setAberto] = useState(false)
   const navigate = useNavigate()
 
+  useEffect(() => {
+    const tituloAnterior = document.title
+    document.title = 'Percurso de transição'
+    return () => { document.title = tituloAnterior }
+  }, [])
+
   function abrirPagina(proxima: Pagina) {
     if (proxima !== pagina) {
       historico.current.push(pagina)
@@ -71,18 +77,18 @@ export default function AvaliacaoInicioPage() {
     <a className="pif-skip" href="#conteudo-avaliacao">Ir para o conteúdo</a>
     {mobile && aberto && <button type="button" className="pif-overlay" aria-label="Fechar menu" onClick={() => setAberto(false)} />}
     <aside className="pif-sidebar" id="menu-avaliacao" hidden={mobile && !aberto}>
-      <div className="pif-brand"><span className="pif-label">Acompanhamento final<small>SEMECEL • Rondonópolis</small></span>
+      <div className="pif-brand"><span className="pif-label">Percurso de transição<small>SEMECEL • Rondonópolis</small></span>
         {mobile && <button type="button" onClick={() => setAberto(false)} aria-label="Fechar menu">×</button>}</div>
       {!mobile && <button type="button" className="pif-toggle" onClick={() => setRecolhido(!recolhido)} aria-label={compacto ? 'Expandir menu' : 'Recolher menu'}><Icone nome={compacto ? 'expandir' : 'recolher'} /><span className="pif-label">Recolher menu</span></button>}
       <nav className="pif-nav" aria-label="Páginas da Avaliação">{botoes.map(item => <button key={item.id} type="button" className={`pif-menu-link${pagina === item.id ? ' pif-ativo' : ''}`} style={{ width: '100%', border: 0, backgroundColor: pagina === item.id ? undefined : 'transparent', textAlign: 'left' }} aria-current={pagina === item.id ? 'page' : undefined} title={item.nome} onClick={() => abrirPagina(item.id)}><Icone nome={item.id} /><span className="pif-label">{item.nome}</span></button>)}</nav>
       <div className="pif-menu-footer"><div className="pif-label pif-usuario"><strong>{dados?.nome}</strong><small>{perfil}</small></div>
         <button type="button" className="pif-menu-link" style={{ width: '100%', border: 0, background: 'transparent' }} title="Sair" onClick={() => { clearSession(); navigate('/login') }}><Icone nome="sair" /><span className="pif-label">Sair</span></button></div>
     </aside>
-    <div className="pif-corpo"><header className="pif-header">{mobile && <button type="button" aria-label="Abrir menu" aria-controls="menu-avaliacao" aria-expanded={aberto} onClick={() => setAberto(true)}><Icone nome="menu" /></button>}<span>{botoes.find(item => item.id === pagina)?.nome || 'Acompanhamento final'}</span><small>{perfil}</small></header>
+    <div className="pif-corpo"><header className="pif-header">{mobile && <button type="button" aria-label="Abrir menu" aria-controls="menu-avaliacao" aria-expanded={aberto} onClick={() => setAberto(true)}><Icone nome="menu" /></button>}<span>{botoes.find(item => item.id === pagina)?.nome || 'Percurso de transição'}</span><small>{perfil}</small></header>
       <main id="conteudo-avaliacao" tabIndex={-1}>
         {erro && <p role="alert" style={{ padding: 24 }}>{erro}</p>}
         {!erro && !dados && <p style={{ padding: 24 }}>Verificando acesso...</p>}
-        {dados && pagina === 'inicio' && <section style={{ padding: 30 }}><button type="button" onClick={voltarPagina}>Voltar</button><h1>Acompanhamento final</h1><h2>Bem-vindo, {dados.nome}</h2><p>Avaliação final do 5º Agrupamento.</p></section>}
+        {dados && pagina === 'inicio' && <section style={{ padding: 30 }}><button type="button" onClick={voltarPagina}>Voltar</button><h1>Percurso de transição</h1><h2>Bem-vindo, {dados.nome}</h2><p>Avaliação final do 5º Agrupamento.</p></section>}
         {dados && visitadas.current.has('cadastros') && superadmin && <div hidden={pagina !== 'cadastros'}><SuperadminPage avaliacao onVoltar={voltarPagina} /></div>}
         {dados && visitadas.current.has('formulario') && (superadmin || aplicador || coordenador || professor) && <div hidden={pagina !== 'formulario'}><AvaliacaoFormulario aplicador={aplicador} onVoltar={voltarPagina} /></div>}
       </main>

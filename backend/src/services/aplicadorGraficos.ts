@@ -1,9 +1,9 @@
-import {calcularIndiceAlfabetico} from './indiceAlfabetico'
+import {calcularIndiceAlfabetico,PESOS_QUESTOES} from './indiceAlfabetico'
 import { getPgPool } from './pgPool'
 import { classificarTurmas } from './classificacaoTurmas'
 import { calcularIndiceQ1Q5, referenciasGlobaisQ1Q5, PadraoQ1Q5 } from './indiceTarefasQ1Q5'
 
-export interface FiltrosGraficosAplicador { faseId?: number; escolaId?: number; turmaId?: number; versao?: number; unicaConcluidaPorAluno?: boolean; incluirPendenciasIndice?: boolean }
+export interface FiltrosGraficosAplicador { publicoPaee?: 'excluir' | 'somente'; faseId?: number; escolaId?: number; turmaId?: number; versao?: number; unicaConcluidaPorAluno?: boolean; incluirPendenciasIndice?: boolean }
 
 /** Um snapshot por resposta; somente agregados saem desta consulta. */
 export async function carregarGraficosAplicador(filtros: FiltrosGraficosAplicador) {
@@ -19,17 +19,23 @@ export async function carregarGraficosAplicador(filtros: FiltrosGraficosAplicado
       error.status = 400
       throw error
     }
+    // PAEE informado em qualquer fase do projeto; estudo de caso isolado não inclui.
+    const paee = (alias:string) => `EXISTS (SELECT 1 FROM public.aluno_necessidades_contexto nc
+      JOIN public.turmas tc ON tc.id_turma=nc.id_turma
+      JOIN public.escolas ec ON ec.id_escola=tc.id_escola
+      WHERE nc.id_aluno=${alias}.id_aluno AND nc.paee IS TRUE AND ec.projeto='PJINSTFONI')`
+    const coorte = (alias:string) => filtros.publicoPaee ? ` AND ${filtros.publicoPaee==='excluir'?'NOT ':''}${paee(alias)}` : ''
     const escolas = (await client.query(`SELECT DISTINCT e.id_escola AS id,e.nome_escola AS nome
       FROM public.avaliacao_aplicador_aplicacoes a JOIN public.turmas t USING(id_turma)
       JOIN public.escolas e ON e.id_escola=t.id_escola JOIN public.etapas et ON et.id_etapa=t.id_etapa
-      WHERE a.id_fase=$1 AND e.projeto='PJINSTFONI' AND et.projeto='PJINSTFONI' ORDER BY e.nome_escola,e.id_escola`, [faseId])).rows
+      WHERE a.id_fase=$1 AND e.projeto='PJINSTFONI' AND et.projeto='PJINSTFONI' ${coorte('a')} ORDER BY e.nome_escola,e.id_escola`, [faseId])).rows
     const turmas = filtros.escolaId ? (await client.query(`SELECT t.id_turma AS id,
       ('Turma ' || coalesce(nullif(et.descricao::text,''),'Etapa não informada') || ' ' ||
         coalesce(nullif(t.letra_turma::text,''),t.id_turma::text) ||
         coalesce(' · ' || nullif(t.turno::text,''),'')) AS nome
       FROM public.turmas t JOIN public.etapas et ON et.id_etapa=t.id_etapa JOIN public.escolas e ON e.id_escola=t.id_escola
       WHERE t.id_escola=$1 AND e.projeto='PJINSTFONI' AND et.projeto='PJINSTFONI' AND EXISTS (SELECT 1 FROM public.avaliacao_aplicador_aplicacoes a
-        WHERE a.id_turma=t.id_turma AND a.id_fase=$2)
+        WHERE a.id_turma=t.id_turma AND a.id_fase=$2 ${coorte('a')})
       ORDER BY et.descricao,t.letra_turma,t.turno,t.id_turma`, [filtros.escolaId, faseId])).rows : []
     if (filtros.turmaId && (!filtros.escolaId || !turmas.some(t => t.id === filtros.turmaId))) {
       const error = new Error('Selecione uma turma pertencente à escola informada.') as Error & { status: number }
@@ -49,7 +55,7 @@ export async function carregarGraficosAplicador(filtros: FiltrosGraficosAplicado
       WHERE a.id_fase=$1 AND escola_projeto.projeto='PJINSTFONI' AND etapa_projeto.projeto='PJINSTFONI'
       AND ($2::integer IS NULL OR t.id_escola=$2)
       AND ($3::integer IS NULL OR a.versao_instrumento=$3)
-      AND ($4::integer IS NULL OR a.id_turma=$4))`
+      AND ($4::integer IS NULL OR a.id_turma=$4) ${coorte('a')})`
     // Consultas sequenciais usam a mesma conexão e o mesmo snapshot.
     const query = async (sql: string) => (await client.query(scope + sql, params)).rows
     const resumo = (await query(`SELECT count(*) FILTER (WHERE status='CONCLUIDA')::int AS concluidas,
@@ -73,6 +79,30 @@ export async function carregarGraficosAplicador(filtros: FiltrosGraficosAplicado
         AND (o.ativo OR EXISTS (SELECT 1 FROM public.avaliacao_aplicador_respostas h
           JOIN base b ON b.id_aplicacao=h.id_aplicacao WHERE b.status='CONCLUIDA' AND h.id_opcao=o.id_opcao))
       GROUP BY 1,2,3,4,5,6 ORDER BY 1,2,o.codigo`)
+    const criancasVogaisTurmas = await query(`
+      , por_crianca AS (
+        SELECT a.id_turma,a.id_aluno,
+          bool_or(v.acertou IS TRUE AND v.vogal='A') AS a,
+          bool_or(v.acertou IS TRUE AND v.vogal='E') AS e,
+          bool_or(v.acertou IS TRUE AND v.vogal='I') AS i,
+          bool_or(v.acertou IS TRUE AND v.vogal='O') AS o,
+          bool_or(v.acertou IS TRUE AND v.vogal='U') AS u,
+          count(DISTINCT v.vogal) FILTER (WHERE v.acertou IS NOT NULL) AS respondidas,
+          count(DISTINCT v.vogal) FILTER (WHERE v.acertou IS TRUE) AS acertos
+        FROM base a LEFT JOIN public.avaliacao_aplicador_vogais v
+          ON v.id_aplicacao=a.id_aplicacao AND v.vogal IN ('A','E','I','O','U')
+          AND v.id_pergunta=(SELECT id_pergunta FROM public.avaliacao_aplicador_perguntas WHERE codigo='ALITERACAO')
+        WHERE a.status='CONCLUIDA' GROUP BY a.id_turma,a.id_aluno
+      )
+      SELECT id_turma AS "turmaId",count(*)::int AS total,
+        count(*) FILTER(WHERE a)::int AS "A",count(*) FILTER(WHERE e)::int AS "E",
+        count(*) FILTER(WHERE i)::int AS "I",count(*) FILTER(WHERE o)::int AS "O",
+        count(*) FILTER(WHERE u)::int AS "U",
+        count(*) FILTER(WHERE acertos=0 AND respondidas>0)::int AS "semAcertos",
+        count(*) FILTER(WHERE acertos=0 AND respondidas BETWEEN 1 AND 4)::int AS "semAcertosIncompletas",
+        count(*) FILTER(WHERE respondidas=0)::int AS "semRespostas"
+      FROM por_crianca GROUP BY id_turma
+    `)
     const vogais = await query(`SELECT a.versao_instrumento AS versao,v.vogal,
       r.acertou,count(*)::int AS n
       FROM base a CROSS JOIN (VALUES ('A'),('E'),('I'),('O'),('U')) v(vogal)
@@ -376,14 +406,14 @@ CASE WHEN count(*) FILTER(WHERE p.codigo='NIVEL_ESCRITA')=1 THEN max(CASE WHEN p
       JOIN public.avaliacao_aplicador_aplicacoes a USING(id_aplicacao)
       JOIN public.turmas t ON t.id_turma=a.id_turma JOIN public.escolas e ON e.id_escola=t.id_escola
       JOIN public.etapas et ON et.id_etapa=t.id_etapa
-      WHERE a.id_fase=$1 AND e.projeto='PJINSTFONI' AND et.projeto='PJINSTFONI') ORDER BY ordem`, [faseId])).rows
+      WHERE a.id_fase=$1 AND e.projeto='PJINSTFONI' AND et.projeto='PJINSTFONI' ${coorte('a')}) ORDER BY ordem`, [faseId])).rows
     const resumoProjetoRow = filtros.unicaConcluidaPorAluno ? (await client.query(`
       WITH projeto AS (
         SELECT DISTINCT ea.id_aluno,t.id_escola
         FROM public.enturmacao_aluno ea JOIN public.alunos al USING(id_aluno)
         JOIN public.turmas t USING(id_turma) JOIN public.escolas e USING(id_escola)
         JOIN public.etapas et USING(id_etapa)
-        WHERE e.projeto='PJINSTFONI' AND et.projeto='PJINSTFONI'
+        WHERE e.projeto='PJINSTFONI' AND et.projeto='PJINSTFONI' ${coorte('ea')}
       ), criancas AS (SELECT DISTINCT id_aluno FROM projeto)
       SELECT count(*)::int AS total,
         count(*) FILTER (WHERE EXISTS (
@@ -411,7 +441,7 @@ CASE WHEN count(*) FILTER(WHERE p.codigo='NIVEL_ESCRITA')=1 THEN max(CASE WHEN p
         FROM public.enturmacao_aluno ea JOIN public.alunos al USING(id_aluno)
         JOIN public.turmas t USING(id_turma) JOIN public.escolas e USING(id_escola)
         JOIN public.etapas et USING(id_etapa)
-        WHERE e.projeto='PJINSTFONI' AND et.projeto='PJINSTFONI' AND t.id_etapa=$2
+        WHERE e.projeto='PJINSTFONI' AND et.projeto='PJINSTFONI' AND t.id_etapa=$2 ${coorte('ea')}
       ), criancas AS (SELECT DISTINCT id_aluno FROM projeto)
       SELECT count(*)::int AS total,
         count(*) FILTER (WHERE EXISTS (
@@ -433,9 +463,28 @@ CASE WHEN count(*) FILTER(WHERE p.codigo='NIVEL_ESCRITA')=1 THEN max(CASE WHEN p
     } : null
       resumosAgrupamento.push({agrupamentoId,...resumo!})
     }
+    const individuaisPaee = filtros.publicoPaee==='somente' ? (await client.query(`
+      SELECT DISTINCT ON(nc.id_aluno) nc.id_aluno AS "alunoId",al.nome,
+        e.nome_escola AS escola,trim(et.descricao) AS agrupamento,t.letra_turma AS turma,t.turno
+      FROM public.aluno_necessidades_contexto nc
+      JOIN public.alunos al ON al.id_aluno=nc.id_aluno
+      JOIN public.turmas tn ON tn.id_turma=nc.id_turma JOIN public.escolas en ON en.id_escola=tn.id_escola
+      LEFT JOIN LATERAL (SELECT a.id_turma FROM public.avaliacao_aplicador_aplicacoes a
+        WHERE a.id_aluno=nc.id_aluno AND a.id_fase=$1 AND a.status='CONCLUIDA'
+        ORDER BY a.concluido_em DESC NULLS LAST,a.id_aplicacao DESC LIMIT 1) av ON true
+      JOIN public.turmas t ON t.id_turma=coalesce(av.id_turma,nc.id_turma)
+      JOIN public.escolas e ON e.id_escola=t.id_escola JOIN public.etapas et ON et.id_etapa=t.id_etapa
+      WHERE nc.paee IS TRUE AND en.projeto='PJINSTFONI'
+      ORDER BY nc.id_aluno,nc.atualizada_em DESC NULLS LAST,nc.id_turma
+    `,[faseId])).rows.map(al=>{
+      const escore=escoresAlfabeticos.find(e=>e.id_aluno===al.alunoId)
+      const notas=Array.from({length:9},(_,i)=>escore&&escore['q'+(i+1)]!==null?Number(escore['q'+(i+1)]):null)
+      return {...al,aplicacaoId:escore?.id_aplicacao??null,...calcularIndiceAlfabetico([{notas}]),notas,
+        contribuicoes:notas.map((n,i)=>n===null?null:n*PESOS_QUESTOES[i])}
+    }).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR')) : undefined
     await client.query('COMMIT')
-    return { filtros: { faseId, escolaId: filtros.escolaId ?? null, versao: filtros.versao ?? null, turmaId: filtros.turmaId ?? null, fases, escolas, turmas },
-      ...(pendenciasIndiceAlfabetico ? {pendenciasIndiceAlfabetico} : {}), resumo, versoes, perguntas, vogais, consoantes, leitura, palavras, escritaNome, classificacaoTurmas, indiceQ1Q5, indiceQ1Q5Escolas, indiceQ1Q5Turmas, pontuacaoTurmasProjeto, distribuicoesTurmasProjeto, indicesAlfabeticosTurmasProjeto, conscienciaParticipantesTurmas, leituraCriancasTurmas, referenciasQ1Q5, resumoProjeto, resumosAgrupamento, geradoEm: new Date().toISOString() }
+    return { ...(individuaisPaee ? {individuaisPaee} : {}), filtros: { faseId, escolaId: filtros.escolaId ?? null, versao: filtros.versao ?? null, turmaId: filtros.turmaId ?? null, fases, escolas, turmas },
+      ...(pendenciasIndiceAlfabetico ? {pendenciasIndiceAlfabetico} : {}), resumo, versoes, perguntas, vogais, criancasVogaisTurmas, consoantes, leitura, palavras, escritaNome, classificacaoTurmas, indiceQ1Q5, indiceQ1Q5Escolas, indiceQ1Q5Turmas, pontuacaoTurmasProjeto, distribuicoesTurmasProjeto, indicesAlfabeticosTurmasProjeto, conscienciaParticipantesTurmas, leituraCriancasTurmas, referenciasQ1Q5, resumoProjeto, resumosAgrupamento, geradoEm: new Date().toISOString() }
   } catch (error) {
     await client.query('ROLLBACK')
     throw error

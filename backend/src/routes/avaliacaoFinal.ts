@@ -3,6 +3,7 @@ import { Router, Response, NextFunction } from 'express'
 import { authAvaliacao, AuthRequest, getAuthenticatedCpf } from '../middleware/auth'
 import { getPgPool } from '../services/pgPool'
 import bcrypt from 'bcryptjs'
+import { alunoDoQuinto, turmaIncluiQuinto } from '../services/avaliacaoTurmas'
 
 const router = Router()
 const rotaAsync = (fn: (req: AuthRequest, res: Response) => Promise<unknown>) =>
@@ -29,8 +30,8 @@ router.get('/me', async (req: AuthRequest, res: Response) => {
     )
     const cpf = getAuthenticatedCpf(req)
     const professor = await getPgPool().query(`SELECT 1 FROM public.atribuicao_professor ap
-      JOIN public.turmas t ON t.id_turma=ap.id_turma JOIN public.etapas et ON et.id_etapa=t.id_etapa
-      WHERE regexp_replace(ap.cpf_professor::text,'[^0-9]','','g')=$1 AND trim(et.descricao)='5º Agrupamento' LIMIT 1`, [cpf])
+      JOIN public.turmas t ON t.id_turma=ap.id_turma
+      WHERE regexp_replace(ap.cpf_professor::text,'[^0-9]','','g')=$1 AND ${turmaIncluiQuinto} LIMIT 1`, [cpf])
     const perfis = [...acessos.rows]
     if (professor.rowCount && !perfis.some(acesso => acesso.perfil === 'PROFESSOR')) perfis.push({ perfil: 'PROFESSOR', id_escola: null })
     const coordenacoes = await getPgPool().query("SELECT id_escola FROM public.usuarios_acessos WHERE cpf_usuario=$1 AND projeto='PJINSTFONI' AND perfil='COORDENADOR' AND ativo=true AND id_escola IS NOT NULL", [cpf])
@@ -50,8 +51,8 @@ async function perfisFormulario(cpf: string) {
   const resultado = await getPgPool().query("SELECT perfil FROM public.usuarios_acessos WHERE cpf_usuario=$1 AND ativo=true AND ((projeto='PJAVAFINAL' AND perfil IN ('SUPERADMIN','APLICADOR','COORDENADOR','PROFESSOR')) OR (projeto='PJINSTFONI' AND perfil='COORDENADOR' AND id_escola IS NOT NULL))", [cpf])
   const perfis = new Set(resultado.rows.map(linha => linha.perfil))
   const professor = await getPgPool().query(`SELECT 1 FROM public.atribuicao_professor ap JOIN public.turmas t ON t.id_turma=ap.id_turma
-    JOIN public.etapas et ON et.id_etapa=t.id_etapa WHERE regexp_replace(ap.cpf_professor::text,'[^0-9]','','g')=$1
-    AND trim(et.descricao)='5º Agrupamento' LIMIT 1`, [cpf])
+    WHERE regexp_replace(ap.cpf_professor::text,'[^0-9]','','g')=$1
+    AND ${turmaIncluiQuinto} LIMIT 1`, [cpf])
   return { superadmin: perfis.has('SUPERADMIN'), aplicador: perfis.has('APLICADOR'), coordenador: perfis.has('COORDENADOR'), professor: Boolean(professor.rowCount) }
 }
 
@@ -70,18 +71,21 @@ router.get('/formulario/turmas', rotaAsync(async (req: AuthRequest, res: Respons
   if (escola.length > 200 || buscaTurma.length > 100) return res.status(400).json({ error: 'Filtro de busca muito longo.' })
   if ([escolaId, turmaId].some(id => id !== null && (!Number.isSafeInteger(id) || id <= 0 || id > 2147483647))) return res.status(400).json({ error: 'Filtro de escola ou turma inválido.' })
   if (!perfis.superadmin && !perfis.aplicador && !perfis.coordenador && !perfis.professor) return res.status(403).json({ error: 'Usuário sem acesso aos formulários.' })
-  const resultado = await getPgPool().query(`SELECT t.id_turma::text AS id,e.id_escola::text AS escola_id,e.nome_escola AS escola,et.descricao AS etapa,
-    t.letra_turma AS turma,t.turno,r.cpf_aplicador, COALESCE(docentes.nomes,ARRAY[]::text[]) AS professores,
+  const resultado = await getPgPool().query(`SELECT t.id_turma::text AS id,e.id_escola::text AS escola_id,e.nome_escola AS escola,
+    COALESCE((SELECT string_agg(trim(etapa_multi.descricao), ' e ' ORDER BY etapa_multi.id_etapa)
+      FROM public.etapas etapa_multi WHERE etapa_multi.id_etapa IN (multi.id_etapa_1,multi.id_etapa_2,multi.id_etapa_3,multi.id_etapa_4,multi.id_etapa_5)),trim(et.descricao)) AS etapa,
+    COALESCE(NULLIF(trim(t.letra_turma::text),''),CASE WHEN t.id_multi_etapa IS NOT NULL THEN 'Multietapa' END) AS turma,t.turno,r.cpf_aplicador, COALESCE(docentes.nomes,ARRAY[]::text[]) AS professores,
     EXISTS (SELECT 1 FROM public.usuarios_acessos u
       WHERE u.cpf_usuario=$2 AND u.projeto IN ('PJAVAFINAL','PJINSTFONI') AND u.perfil='COORDENADOR' AND u.ativo=true AND u.id_escola=t.id_escola) AS coordenador_escola,
     ($4::boolean AND EXISTS (SELECT 1 FROM public.atribuicao_professor ap WHERE ap.id_turma=t.id_turma AND regexp_replace(ap.cpf_professor::text,'[^0-9]','','g')=$2)) AS professor_turma FROM public.turmas t
-    JOIN public.escolas e ON e.id_escola=t.id_escola JOIN public.etapas et ON et.id_etapa=t.id_etapa
+    JOIN public.escolas e ON e.id_escola=t.id_escola LEFT JOIN public.etapas et ON et.id_etapa=t.id_etapa
+    LEFT JOIN public.multietapas multi ON multi.id_multi_etapa=t.id_multi_etapa
     LEFT JOIN LATERAL (SELECT array_agg(DISTINCT COALESCE(NULLIF(trim(p.profissional_nome_social::text),''),NULLIF(trim(p.profissional_nome::text),'')) ORDER BY COALESCE(NULLIF(trim(p.profissional_nome_social::text),''),NULLIF(trim(p.profissional_nome::text),'')))
       FILTER (WHERE COALESCE(NULLIF(trim(p.profissional_nome_social::text),''),NULLIF(trim(p.profissional_nome::text),'')) IS NOT NULL) AS nomes
       FROM public.atribuicao_professor ap JOIN public.professores p ON regexp_replace(p.profissional_cpf::text,'[^0-9]','','g')=regexp_replace(ap.cpf_professor::text,'[^0-9]','','g')
       WHERE ap.id_turma=t.id_turma) docentes ON true
     LEFT JOIN public.avaliacao_final_responsaveis r ON r.id_turma=t.id_turma AND r.ano=$1
-    WHERE trim(et.descricao)='5º Agrupamento'
+    WHERE ${turmaIncluiQuinto}
     AND ($5='' OR strpos(lower(COALESCE(e.nome_escola::text,'')),lower($5)) > 0)
     AND ($6='' OR strpos(lower(COALESCE(t.letra_turma::text,'')),lower($6)) > 0)
     AND ($7::integer IS NULL OR t.id_escola=$7)
@@ -102,8 +106,8 @@ router.post('/formulario/turmas/:id/assumir', rotaAsync(async (req: AuthRequest,
   if (!ano || !Number.isSafeInteger(turma) || turma <= 0) return res.status(400).json({ error: 'Ano ou turma inválidos.' })
   if (!perfis.aplicador) return res.status(403).json({ error: 'Apenas aplicadores podem assumir turmas.' })
   const resultado = await getPgPool().query(`INSERT INTO public.avaliacao_final_responsaveis(ano,id_turma,cpf_aplicador)
-    SELECT $1,t.id_turma,$3 FROM public.turmas t JOIN public.etapas et ON et.id_etapa=t.id_etapa
-    WHERE t.id_turma=$2 AND trim(et.descricao)='5º Agrupamento'
+    SELECT $1,t.id_turma,$3 FROM public.turmas t
+    WHERE t.id_turma=$2 AND ${turmaIncluiQuinto}
     ON CONFLICT (ano,id_turma) DO NOTHING RETURNING id_turma`, [ano,turma,cpf])
   if (!resultado.rowCount) return res.status(409).json({ error: 'Turma indisponível ou já atribuída.' })
   return res.json({ ok: true })
@@ -130,9 +134,9 @@ router.get('/formulario/turmas/:id/alunos', rotaAsync(async (req: AuthRequest, r
   const resultado = await getPgPool().query(`SELECT a.id_aluno::text AS id,a.nome,COALESCE(r.respostas,'{}'::jsonb) - 'observacao' AS respostas,
     COALESCE(r.respostas->>'observacao','') AS observacao
     FROM public.enturmacao_aluno ea JOIN public.alunos a ON a.id_aluno=ea.id_aluno
-    JOIN public.turmas t ON t.id_turma=ea.id_turma JOIN public.etapas et ON et.id_etapa=t.id_etapa
+    JOIN public.turmas t ON t.id_turma=ea.id_turma
     LEFT JOIN public.avaliacao_final_respostas r ON r.ano=$1 AND r.id_turma=ea.id_turma AND r.id_aluno=ea.id_aluno
-    WHERE ea.id_turma=$2 AND trim(et.descricao)='5º Agrupamento' ORDER BY a.nome,a.id_aluno`, [ano,turma])
+    WHERE ea.id_turma=$2 AND ${turmaIncluiQuinto} AND ${alunoDoQuinto} ORDER BY a.nome,a.id_aluno`, [ano,turma])
   return res.json(resultado.rows)
 }))
 
@@ -146,8 +150,8 @@ router.put('/formulario/turmas/:id/alunos/:aluno', rotaAsync(async (req: AuthReq
   if (!await podeUsarTurma(cpf, ano, turma)) return res.status(403).json({ error: 'Turma não atribuída a você.' })
   const resultado = await getPgPool().query(`INSERT INTO public.avaliacao_final_respostas(ano,id_turma,id_aluno,respostas,atualizado_por)
     SELECT $1,ea.id_turma,ea.id_aluno,$4::jsonb || CASE WHEN $6::text IS NULL THEN '{}'::jsonb ELSE jsonb_build_object('observacao',$6::text) END,$5 FROM public.enturmacao_aluno ea
-    JOIN public.turmas t ON t.id_turma=ea.id_turma JOIN public.etapas et ON et.id_etapa=t.id_etapa
-    WHERE ea.id_turma=$2 AND ea.id_aluno=$3 AND trim(et.descricao)='5º Agrupamento'
+    JOIN public.turmas t ON t.id_turma=ea.id_turma JOIN public.alunos a ON a.id_aluno=ea.id_aluno
+    WHERE ea.id_turma=$2 AND ea.id_aluno=$3 AND ${turmaIncluiQuinto} AND ${alunoDoQuinto}
     ON CONFLICT (ano,id_turma,id_aluno) DO UPDATE SET respostas=EXCLUDED.respostas
       || CASE WHEN $6::text IS NULL AND avaliacao_final_respostas.respostas ? 'observacao' THEN jsonb_build_object('observacao',avaliacao_final_respostas.respostas->'observacao') ELSE '{}'::jsonb END
       || CASE WHEN NOT ($4::jsonb ? 'nome') AND avaliacao_final_respostas.respostas ? 'nome' THEN jsonb_build_object('nome',avaliacao_final_respostas.respostas->'nome') ELSE '{}'::jsonb END,
@@ -249,7 +253,7 @@ router.post('/cadastros/alunos/:alunoId/transferencia', somenteSuperadmin, rotaA
     const aluno = await transferirAluno(getPgPool(), alunoId, true)
     return res.json({ ok: true, aluno })
   } catch (error) {
-    if (error instanceof AlunoNaoEncontrado) return res.status(404).json({ error: 'Aluno não encontrado nos cadastros do Acompanhamento Final.' })
+    if (error instanceof AlunoNaoEncontrado) return res.status(404).json({ error: 'Aluno não encontrado nos cadastros do Percurso de transição.' })
     throw error
   }
 }))

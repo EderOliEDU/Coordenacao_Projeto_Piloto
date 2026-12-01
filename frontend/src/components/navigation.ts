@@ -20,7 +20,8 @@ export function gruposDoMenu(p: Permissoes): MenuGrupo[] {
     { nome: 'Atribuir turmas', destino: '/admin/aplicador/atribuicoes', icone: 'atribuir' },
     { nome: 'Acompanhar verificações', destino: '/admin/aplicador/acompanhamento', icone: 'acompanhar' },
     { nome: 'Gráficos das verificações', destino: '/admin/aplicador/graficos', icone: 'grafico' },
-    { nome: 'Relatório da terceira avaliação', destino: '/admin/aplicador/relatorio-terceira', icone: 'resultado' })
+    { nome: 'Relatório da terceira avaliação', destino: '/admin/aplicador/relatorio-terceira', icone: 'resultado' },
+    { nome: 'Terceira avaliação · PAEE individual', destino: '/admin/aplicador/relatorio-terceira-paee', icone: 'resultado' })
   const cadastros: MenuLink[] = []
   if (p.superadmin === true) cadastros.push(
     { nome: 'Cadastrar professor', destino: '/superadmin#professores', icone: 'usuario' },

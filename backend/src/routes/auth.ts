@@ -10,6 +10,7 @@ import { getPgPool } from '../services/pgPool';
 import { getUserPermissionsAsync } from '../services/permissions';
 import { authMiddleware, authSessao, AuthRequest } from '../middleware/auth';
 import { sendPasswordSetupEmail } from '../services/mail';
+import { turmaIncluiQuinto } from '../services/avaliacaoTurmas';
 
 const router = Router();
 const pool = getPgPool();
@@ -40,8 +41,8 @@ function looksLikeCpf(login: string): boolean {
 
 async function possuiTurmaQuinto(cpf: string) {
   const resultado = await pool.query(`SELECT 1 FROM public.atribuicao_professor ap
-    JOIN public.turmas t ON t.id_turma=ap.id_turma JOIN public.etapas et ON et.id_etapa=t.id_etapa
-    WHERE regexp_replace(ap.cpf_professor::text,'[^0-9]','','g')=$1 AND trim(et.descricao)='5º Agrupamento' LIMIT 1`, [cpf]);
+    JOIN public.turmas t ON t.id_turma=ap.id_turma
+    WHERE regexp_replace(ap.cpf_professor::text,'[^0-9]','','g')=$1 AND ${turmaIncluiQuinto} LIMIT 1`, [cpf]);
   return Boolean(resultado.rowCount);
 }
 

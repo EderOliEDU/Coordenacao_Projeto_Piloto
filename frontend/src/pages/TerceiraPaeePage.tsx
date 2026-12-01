@@ -1,0 +1,25 @@
+import {useEffect,useState} from 'react'
+import {Link} from 'react-router-dom'
+import api from '../api/client'
+import {PESOS_ALFABETICOS} from '../terceiraDashboard'
+import './TerceiraDashboardPage.css'
+import './TerceiraPaeePage.css'
+interface Crianca {alunoId:number;nome:string;escola:string;agrupamento:string;turma:string;turno:string|null;aplicacaoId:number|null;mediaExata:number|null;notas:(number|null)[];contribuicoes:(number|null)[]}
+const numero=(n:number|null)=>n===null?'Sem dados':n.toLocaleString('pt-BR',{maximumFractionDigits:2})
+export default function TerceiraPaeePage(){
+  const [dados,setDados]=useState<Crianca[]>([]),[erro,setErro]=useState(''),[loading,setLoading]=useState(true),[busca,setBusca]=useState(''),[escola,setEscola]=useState(''),[revisao,setRevisao]=useState(0)
+  useEffect(()=>{const c=new AbortController();setLoading(true);setErro('');api.get<{criancas:Crianca[]}>('/superadmin/aplicador/relatorio-terceira-paee',{signal:c.signal}).then(r=>{if(!c.signal.aborted)setDados(r.data.criancas)}).catch(e=>{if(!c.signal.aborted)setErro(e.response?.data?.error||'Não foi possível carregar os resultados.')}).finally(()=>{if(!c.signal.aborted)setLoading(false)});return()=>c.abort()},[revisao])
+  const escolas=[...new Set(dados.map(c=>c.escola))].sort((a,b)=>a.localeCompare(b,'pt-BR'))
+  const linhas=dados.filter(c=>(!escola||c.escola===escola)&&c.nome.toLocaleLowerCase('pt-BR').includes(busca.toLocaleLowerCase('pt-BR')))
+  return <section className="td-paee-page"><header className="td-paee-heading"><h1>Terceira avaliação · Resultados individuais PAEE</h1><Link to="/admin/aplicador/relatorio-terceira">Voltar ao relatório da terceira avaliação</Link></header>
+    <div className="td-paee-intro"><p>Estudantes informados como Público-Alvo da Educação Especial em qualquer fase nas escolas PJINSTFONI. Estes estudantes estão separados de todos os cálculos do relatório geral. Estudo de caso sem PAEE = Sim não faz parte deste grupo.</p>
+    <p>Mesmos critérios e pesos do painel Desempenho das turmas em aprendizagem alfabética: índice Q1–Q9 de 0 a 100 pontos, calculado somente com as nove questões válidas. Usamos a última avaliação concluída da terceira fase por criança. Ausência de resposta não é erro.</p>
+    <ul className="td-paee-weights" aria-label="Pesos das questões">{PESOS_ALFABETICOS.map(p=><li key={p.id}>{p.titulo.split(' · ')[0]}: <strong>{Math.round(p.peso*100)}%</strong></li>)}</ul></div>
+    <div className="td-paee-filters"><label>Escola <select value={escola} onChange={e=>setEscola(e.target.value)}><option value="">Todas as escolas</option>{escolas.map(e=><option key={e}>{e}</option>)}</select></label>
+    <label>Nome da criança <input value={busca} onChange={e=>setBusca(e.target.value)}/></label><button disabled={loading} onClick={()=>setRevisao(v=>v+1)}>Atualizar</button></div>
+    {loading&&<p role="status">Carregando resultados…</p>}{erro&&<p role="alert">{erro}</p>}
+    {!loading&&!erro&&<><p>{linhas.length} crianças no recorte · {linhas.filter(c=>c.mediaExata!==null).length} com índice calculado · {linhas.filter(c=>!c.aplicacaoId).length} sem avaliação concluída.</p>
+    <div className="td-table-scroll td-data"><table><caption>Classificação individual de aprendizagem alfabética — PAEE</caption><thead><tr><th scope="col">Criança</th><th scope="col">Escola / agrupamento / turma</th><th scope="col">Índice individual</th>{PESOS_ALFABETICOS.map(p=><th scope="col" key={p.id}>{p.titulo}<small>Peso: {Math.round(p.peso*100)}%</small></th>)}</tr></thead><tbody>{linhas.map(c=><tr key={c.alunoId}><th scope="row">{c.nome}</th><td>{c.escola}<br/>{c.agrupamento} · {c.turma}{c.turno?' · '+c.turno:''}</td><td>{c.mediaExata===null?<><strong>Sem classificação</strong><br/>{c.aplicacaoId?'Q1–Q9 incompletos ou inválidos':'Sem avaliação concluída'}</>:<strong>{numero(c.mediaExata)} / 100</strong>}</td>{c.notas.map((n,i)=><td key={i}>{n===null?'Sem dados':numero(n)+' / 100'}<br/><small>{c.mediaExata===null?'Contribuição não calculada':numero(c.contribuicoes[i])+' pontos no índice'}</small></td>)}</tr>)}</tbody></table></div>{!linhas.length&&<p>Nenhuma criança neste recorte.</p>}</>}
+    <details><summary>Critérios do índice individual</summary><p>Versão APRENDIZAGEM-ALFABETICA-Q1Q9-V2. Q1, Q3, Q4, Q5 e Q6: Sim = 100; Não = 0. Q2: proporção de acertos entre vogais com resposta válida; basta uma resposta válida. Q7: nome completo = 100; outros resultados avaliáveis = 0; tipo de nome ausente impede o cálculo, exceto “não escreve”. Q8: não escreveu e pré-alfabética = 0; parcial = 33; completa = 67; consolidada = 100. Q9: média de dez palavras distintas com classificação válida; não utiliza sons e não respondeu = 0; utiliza alguns sons = 33; decodifica = 67; lê com autonomia = 100.</p><p>O índice é a soma das notas multiplicadas pelos pesos. Sem as nove questões válidas não há índice nem redistribuição de pesos. Os resultados disponíveis continuam visíveis. Classificação descritiva do projeto, sem inferir diagnóstico ou uma fase de alfabetização pelo índice.</p></details>
+  </section>
+}

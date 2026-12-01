@@ -2,7 +2,7 @@ import { AlunoNaoEncontrado, transferirAluno } from '../services/transferenciaAl
 import { atividadeSuperadmin, atividadeAdmin } from '../middleware/atividadeSuperadmin'
 import { registrarEvento } from '../services/auditoriaAtividades'
 import { Router, Response, NextFunction } from 'express'
-import { carregarRelatorioTerceiraAvaliacao } from '../services/relatorioTerceiraAvaliacao'
+import { carregarRelatorioTerceiraAvaliacao, carregarRelatorioPaee } from '../services/relatorioTerceiraAvaliacao'
 import { carregarGraficosAplicador } from '../services/aplicadorGraficos'
 import bcrypt from 'bcryptjs'
 import { carregarArmazenamento } from '../services/armazenamento'
@@ -1067,6 +1067,11 @@ router.post('/professores/alterar-email-corporativo', requireSuperadmin, async (
 router.post('/atribuicoes/sincronizar', requireSuperadmin, async (_req: AuthRequest, res: Response) => {
   const report = await syncAtribuicoesFromDesignacoes(pool)
   res.json(report)
+})
+
+router.get('/aplicador/relatorio-terceira-paee', requireAdministrador, async (_req: AuthRequest, res: Response) => {
+  try { res.setHeader('Cache-Control','no-store');return res.json(await carregarRelatorioPaee()) }
+  catch(err) { console.error(err);return res.status(500).json({error:'Não foi possível carregar o relatório individual PAEE.'}) }
 })
 
 router.get('/aplicador/relatorio-terceira', requireAdministrador, async (req: AuthRequest, res: Response) => {

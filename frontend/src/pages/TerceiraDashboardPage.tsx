@@ -1,6 +1,6 @@
 import {classificacaoMedia} from '../coresDashboard'
 import {useEffect,useRef,useState} from 'react'
-import {useSearchParams} from 'react-router-dom'
+import {Link,useSearchParams} from 'react-router-dom'
 import api from '../api/client'
 import DashboardColunas,{numeroDashboard} from '../components/DashboardColunas'
 import DashboardPizza from '../components/DashboardPizza'
@@ -112,7 +112,7 @@ export default function TerceiraDashboardPage() {
   const agrupamento=[4,5].includes(Number(params.get('agrupamento')))?Number(params.get('agrupamento')):null
   const dados=d?filtrarAgrupamento(d,agrupamento):null
   const scope={escola:Number(params.get('escolaId'))||null,turma:Number(params.get('turmaId'))||null}
-  return <>{loading&&!d&&<div className="td-loading" role="status">Preparando os resultados da terceira avaliação…</div>}{erro&&<div className="td-error" role="alert">{erro}<button onClick={()=>setRevisao(v=>v+1)}>Tentar novamente</button></div>}
+  return <><p>Relatório geral sem estudantes informados como PAEE. <Link to="/admin/aplicador/relatorio-terceira-paee">Consultar resultados individuais PAEE</Link></p>{loading&&!d&&<div className="td-loading" role="status">Preparando os resultados da terceira avaliação…</div>}{erro&&<div className="td-error" role="alert">{erro}<button onClick={()=>setRevisao(v=>v+1)}>Tentar novamente</button></div>}
     {dados&&<DashboardConteudo d={dados} agrupamento={agrupamento} onAgrupamento={id=>setParams(id?{agrupamento:String(id)}:{})} scope={scope} onScope={s=>{const p:Record<string,string>={};if(agrupamento)p.agrupamento=String(agrupamento);if(s.escola)p.escolaId=String(s.escola);if(s.turma)p.turmaId=String(s.turma);setParams(p)}} atualizar={()=>setRevisao(v=>v+1)} atualizando={loading}/>}
   </>
 }

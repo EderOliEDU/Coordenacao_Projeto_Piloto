@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import api from '../api/client'
 import './AvaliacaoFormulario.css'
 
-type Turma = { id: string; escolaId: string; escola: string; turma: string; turno: string; professores: string[]; situacao: string; podeAbrir: boolean; podeEditar: boolean }
+type Turma = { id: string; escolaId: string; escola: string; etapa: string; turma: string; turno: string; professores: string[]; situacao: string; podeAbrir: boolean; podeEditar: boolean }
 type Aluno = { id: string; nome: string; respostas: Record<string, number>; observacao: string }
 const questoes = [
   { id: 'nome', titulo: 'Nome', opcoes: ['Escreve o 1º nome', 'Escreve o nome completo', 'Não escreve o nome'] },
@@ -85,19 +85,19 @@ export default function AvaliacaoFormulario({ aplicador, onVoltar }: { aplicador
     {!turma && <><button type="button" onClick={onVoltar}>Voltar</button><form onSubmit={event => { event.preventDefault(); void carregarTurmas() }}>
       <label>Ano letivo <input type="number" min="2000" max="2100" value={ano} onChange={event => { setAno(Number(event.target.value)); setEscola(''); setBuscaTurma(''); limparPesquisa() }} style={{ width: 120 }} /></label>
       <div className="field"><label>Escola<select value={escola} onChange={event => { setEscola(event.target.value); setBuscaTurma(''); limparPesquisa() }}><option value="">Selecione uma escola</option>{escolas.map(([id, nome]) => <option key={id} value={id}>{nome}</option>)}</select></label></div>
-      <div className="field"><label>Turma<select value={buscaTurma} onChange={event => { setBuscaTurma(event.target.value); limparPesquisa() }}><option value="">Selecione uma turma</option>{turmasDisponiveis.map(item => <option key={item.id} value={item.id}>{!escola ? item.escola + ' · ' : ''}{item.turma || 'Turma'} · {item.turno || 'Turno não informado'}</option>)}</select></label></div>
+      <div className="field"><label>Turma<select value={buscaTurma} onChange={event => { setBuscaTurma(event.target.value); limparPesquisa() }}><option value="">Selecione uma turma</option>{turmasDisponiveis.map(item => <option key={item.id} value={item.id}>{!escola ? item.escola + ' · ' : ''}{item.turma || 'Turma'} · {item.etapa} · {item.turno || 'Turno não informado'}</option>)}</select></label></div>
       <button type="submit" className="primary-btn" disabled={buscando}>{buscando ? 'Pesquisando...' : 'Pesquisar'}</button>
       </form>
       <p>Informe a escola, a turma ou ambos para buscar turmas do 5º Agrupamento.</p>
       {pesquisou && !turmas.length && <p role="status">Nenhuma turma encontrada para os filtros informados.</p>}
       {turmas.map(item => <div className="auth-card" style={{ marginBottom: 12 }} key={item.id}>
         <strong>{item.escola}</strong><p>{item.turma || 'Turma'} · {item.turno || 'Turno não informado'} · {item.situacao === 'ocupada' ? 'Atribuída' : item.situacao === 'minha' ? 'Sua turma' : 'Disponível'}</p>
-        <p>Professor(a): {item.professores.length ? item.professores.join(', ') : 'Não informado'}</p>
+        <p>Etapas: {item.etapa || 'Não informadas'}</p><p>Professor(a): {item.professores.length ? item.professores.join(', ') : 'Não informado'}</p>
         {(item.podeAbrir || (aplicador && item.situacao === 'disponivel')) && <button className="primary-btn" disabled={ocupado} onClick={() => abrirTurma(item)}>{item.podeAbrir ? 'Abrir turma' : 'Assumir turma'}</button>}
       </div>)}
     </>}
     {turma && !aluno && <><button onClick={carregarTurmas}>Voltar às turmas</button><h2>{turma.escola} · {turma.turma}</h2>
-      <p>Confira a relação de alunos e a turma antes de registrar respostas.</p>
+      <p>Etapas: {turma.etapa || 'Não informadas'}. Confira a relação de alunos do 5º agrupamento antes de registrar respostas.</p>
       {alunos.map(item => <div className="auth-card" style={{ marginBottom: 12 }} key={item.id}>
         <strong>{item.nome}</strong><p>{questoes.every(questao => Object.prototype.hasOwnProperty.call(item.respostas, questao.id)) ? 'Concluído' : Object.keys(item.respostas).length || item.observacao ? 'Rascunho' : 'Não iniciado'}</p>
         <button className="primary-btn" onClick={() => { setAluno(item); setRespostas({ ...item.respostas }); setObservacao(item.observacao || ''); setMensagem('') }}>Abrir formulário</button>
