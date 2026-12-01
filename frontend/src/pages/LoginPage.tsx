@@ -59,7 +59,7 @@ export default function LoginPage() {
         <img className="brand-mark" src="/semecel_logo_horizontal_fundo_branco.png" alt="Prefeitura de Rondonópolis e SEMECEL" />
         <p>Ambiente de acompanhamento pedagógico da Educação Infantil na rede municipal de Rondonópolis.</p>
         <nav aria-label="Projetos" style={{ display: 'grid', gap: 12, marginTop: 26 }}>
-          <Link to="/login?projeto=fonica" aria-label="Projeto Instrução Fônica" aria-current={fonica ? 'page' : undefined} style={{ display: 'block', width: 'min(100%, 180px)' }}><img src="/icone_instrucao_fonica.svg" alt="" style={{ display: 'block', width: '100%', height: 'auto' }} /></Link>
+          <Link to="/login?projeto=fonica" aria-label="Projeto Instrução Fônica" aria-current={fonica ? 'page' : undefined} style={{ display: 'block', width: 'min(100%, 340px)' }}><img src="/logo_instrucao_fonica.svg" alt="" style={{ display: 'block', width: '100%', height: 'auto' }} /></Link>
           <Link to="/login?projeto=avaliacao" aria-current={avaliacao ? 'page' : undefined} style={{ display: 'block', width: 'min(100%, 340px)' }}><img src="/logo_percurso_transicao.png" alt="Percurso de transição" style={{ display: 'block', width: '100%', height: 'auto' }} /></Link>
         </nav>
         {!fonica && !avaliacao && <p>Selecione o projeto para acessar o sistema.</p>}
