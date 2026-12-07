@@ -5,12 +5,14 @@ import { clearSession } from '../session'
 import '../components/AppLayout.css'
 import SuperadminPage from './SuperadminPage'
 import AvaliacaoFormulario from './AvaliacaoFormulario'
+import AvaliacaoAcompanhamento from './AvaliacaoAcompanhamento'
 
 type Acesso = { perfil: string; id_escola: number | null }
-type Pagina = 'inicio' | 'formulario' | 'cadastros'
+type Pagina = 'inicio' | 'formulario' | 'cadastros' | 'acompanhamento'
 const icones: Record<string, string> = {
   inicio: 'M3 10 12 3l9 7v10H3V10 M9 20v-7h6v7',
   formulario: 'M8 4H5v17h14V4h-3 M9 3h6v4H9V3 M8 12h8 M8 16h5',
+  acompanhamento: 'M3 17l5-6 5 3 8-10 M3 4v17h18',
   cadastros: 'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21v-3a8 8 0 0 1 16 0v3',
   sair: 'M10 4H4v16h6 M14 8l5 4-5 4 M8 12h11',
   menu: 'M4 6h16 M4 12h16 M4 18h16', recolher: 'M15 5l-7 7 7 7', expandir: 'M9 5l7 7-7 7'
@@ -71,6 +73,7 @@ export default function AvaliacaoInicioPage() {
   const perfil = superadmin ? 'Superadministrador' : aplicador ? 'Aplicador' : dados?.perfis[0]?.perfil || ''
   const botoes: { id: Pagina; nome: string }[] = [{ id: 'inicio', nome: 'Início' }]
   if (superadmin || aplicador || coordenador || professor) botoes.push({ id: 'formulario', nome: 'Avaliação' })
+  if (superadmin || aplicador || coordenador || professor) botoes.push({ id: 'acompanhamento', nome: 'Acompanhamento' })
   if (superadmin) botoes.push({ id: 'cadastros', nome: 'Cadastros' })
 
   return <div className={`pif-layout${compacto ? ' pif-compacto' : ''}`}>
@@ -91,6 +94,7 @@ export default function AvaliacaoInicioPage() {
         {dados && pagina === 'inicio' && <section style={{ padding: 30 }}><button type="button" onClick={voltarPagina}>Voltar</button><h1>Percurso de transição</h1><h2>Bem-vindo, {dados.nome}</h2><p>Avaliação final do 5º Agrupamento.</p></section>}
         {dados && visitadas.current.has('cadastros') && superadmin && <div hidden={pagina !== 'cadastros'}><SuperadminPage avaliacao onVoltar={voltarPagina} /></div>}
         {dados && visitadas.current.has('formulario') && (superadmin || aplicador || coordenador || professor) && <div hidden={pagina !== 'formulario'}><AvaliacaoFormulario aplicador={aplicador} onVoltar={voltarPagina} /></div>}
+        {dados && visitadas.current.has('acompanhamento') && (superadmin || aplicador || coordenador || professor) && <div hidden={pagina !== 'acompanhamento'}><AvaliacaoAcompanhamento onVoltar={voltarPagina} /></div>}
       </main>
     </div>
   </div>

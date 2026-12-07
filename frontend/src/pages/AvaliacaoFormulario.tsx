@@ -4,7 +4,7 @@ import './AvaliacaoFormulario.css'
 
 type Turma = { id: string; escolaId: string; escola: string; etapa: string; turma: string; turno: string; professores: string[]; situacao: string; podeAbrir: boolean; podeEditar: boolean }
 type Aluno = { id: string; nome: string; respostas: Record<string, number>; observacao: string }
-const questoes = [
+export const questoes = [
   { id: 'nome', titulo: 'Nome', opcoes: ['Escreve o 1º nome', 'Escreve o nome completo', 'Não escreve o nome'] },
   { id: 'desenho', titulo: 'Desenho', opcoes: ['Representou formas gráficas', 'Representou formas gráficas parcialmente', 'Não representou nem uma forma'] },
   { id: 'rima', titulo: 'Rima', opcoes: ['Identifica as rimas', 'Identifica as rimas parcialmente', 'Não identifica'] },
