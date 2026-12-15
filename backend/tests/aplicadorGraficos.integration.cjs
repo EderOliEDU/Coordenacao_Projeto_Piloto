@@ -6,7 +6,7 @@ const { Pool } = require('pg')
 const dotenv = require('dotenv')
 const poolModule = require('../dist/services/pgPool')
 const { carregarGraficosAplicador } = require('../dist/services/aplicadorGraficos')
-const { carregarRelatorioTerceiraAvaliacao } = require('../dist/services/relatorioTerceiraAvaliacao')
+const { carregarRelatorioTerceiraAvaliacao, carregarRelatorioPaee } = require('../dist/services/relatorioTerceiraAvaliacao')
 
 test('Gráficos com PostgreSQL real: totais, versões, Q2 sem duplicação e filtros', async () => {
   const env = dotenv.parse(fs.readFileSync(__dirname + '/../.env_dev'))
@@ -75,9 +75,10 @@ test('Gráficos com PostgreSQL real: totais, versões, Q2 sem duplicação e fil
       assert.ok(selected.classificacaoTurmas.every(t => t.versao === v.versao))
       assert.ok(selected.leitura.every(r => r.versao === v.versao && r.comMetadadosAudio <= r.n))
     }
-    const idsPaee = (await pool.query(`SELECT DISTINCT nc.id_aluno FROM public.aluno_necessidades_contexto nc
-      JOIN public.turmas t ON t.id_turma=nc.id_turma JOIN public.escolas e ON e.id_escola=t.id_escola
-      WHERE nc.paee IS TRUE AND e.projeto='PJINSTFONI'`)).rows.map(r=>r.id_aluno)
+    // O relatório individual contém os estudantes PAEE abaixo do limiar ou sem índice válido.
+    const individuaisPaee = await carregarRelatorioPaee()
+    const idsPaee = individuaisPaee.criancas.map(c=>c.alunoId)
+    assert.ok(individuaisPaee.criancas.every(c=>c.mediaExata===null || c.mediaExata<40))
     const relatorio = await carregarRelatorioTerceiraAvaliacao()
     const unicas = await pool.query(`SELECT count(DISTINCT a.id_aluno)::int AS n FROM public.avaliacao_aplicador_aplicacoes a
       JOIN public.turmas t USING(id_turma) JOIN public.escolas e ON e.id_escola=t.id_escola JOIN public.etapas et ON et.id_etapa=t.id_etapa

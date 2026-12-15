@@ -6,6 +6,8 @@ import DashboardColunas,{numeroDashboard} from '../components/DashboardColunas'
 import DashboardPizza from '../components/DashboardPizza'
 import {filtrarAgrupamento,gruposDesempenho,desempenhoAlfabetico,PESOS_ALFABETICOS,PAINEIS,gruposDashboard,referenciasDashboard,recorteDashboard,type DashboardData,type GrupoDashboard} from '../terceiraDashboard'
 import './TerceiraDashboardPage.css'
+import ApresentacaoPercurso from './ApresentacaoPercurso'
+import RelatorioTurmasImpressao from '../components/RelatorioTurmasImpressao'
 type Scope={escola:number|null;turma:number|null}
 export function DashboardPainel({d,painel,scope,onOpen,fixo=false}:{d:DashboardData;painel:typeof PAINEIS[number];scope:Scope;onOpen?:(g:GrupoDashboard)=>void;fixo?:boolean}) {
   const [categoria,setCategoria]=useState(painel.padrao)
@@ -77,7 +79,7 @@ export function DashboardConteudo({d,scope,onScope,atualizar,atualizando=false,a
   const abrir=(g:GrupoDashboard)=>onScope(scope.escola?{escola:scope.escola,turma:g.id}:{escola:g.id,turma:null})
   return <div className="td-dashboard">
     <header className="td-heading"><div><span className="td-eyebrow">PROJETO INSTRUÇÃO FÔNICA</span><h1>Terceira avaliação<span className="td-heading-dot">.</span></h1>
-<p>Um olhar sobre as aprendizagens.</p></div><div className="td-heading-actions">{onAgrupamento&&<label className="td-group-filter">Agrupamento <select aria-label="Agrupamento" value={agrupamento??''} onChange={e=>onAgrupamento(Number(e.target.value)||null)}><option value="">Todos</option><option value="4">4º agrupamento</option><option value="5">5º agrupamento</option></select></label>}<button onClick={atualizar} disabled={atualizando}>{atualizando?'Atualizando…':'↻ Atualizar'}</button><button onClick={()=>contexto.current?.showModal()}>Sobre os dados</button></div></header>
+<p>Um olhar sobre as aprendizagens.</p></div><div className="td-heading-actions">{onAgrupamento&&<label className="td-group-filter">Agrupamento <select aria-label="Agrupamento" value={agrupamento??''} onChange={e=>onAgrupamento(Number(e.target.value)||null)}><option value="">Todos</option><option value="4">4º agrupamento</option><option value="5">5º agrupamento</option></select></label>}<RelatorioTurmasImpressao d={d} scope={scope} agrupamento={agrupamento}/><button onClick={atualizar} disabled={atualizando}>{atualizando?'Atualizando…':'↻ Atualizar'}</button><button onClick={()=>contexto.current?.showModal()}>Sobre os dados</button></div></header>
     <nav className="td-breadcrumb" aria-label="Recorte do dashboard">{agrupamento&&<strong>{agrupamento}º agrupamento ·</strong>}<button disabled={!scope.escola} onClick={()=>onScope({escola:null,turma:null})}>Todas as escolas</button>{scope.escola&&<><span>›</span><button disabled={!scope.turma} onClick={()=>onScope({escola:scope.escola,turma:null})}>{escola}</button></>}{scope.turma&&<><span>›</span><strong>{turma}</strong></>}</nav>
     <section className="td-kpis" aria-label="Indicadores gerais do projeto">
       <article className="td-kpi td-kpi-featured"><span>{agrupamento?'Crianças do agrupamento':'Crianças do projeto'} <i>◉</i></span><strong>{resumo?.total.toLocaleString('pt-BR')??'—'}</strong><small>{agrupamento?agrupamento+'º agrupamento · cadastro atual':'Projeto inteiro · cadastro atual'}</small></article>
@@ -101,6 +103,7 @@ export function DashboardConteudo({d,scope,onScope,atualizar,atualizando=false,a
   </div>
 }
 export default function TerceiraDashboardPage() {
+  const [apresentacao,setApresentacao]=useState(false)
   const [params,setParams]=useSearchParams(),[d,setDados]=useState<DashboardData|null>(null),[erro,setErro]=useState(''),[loading,setLoading]=useState(true),[revisao,setRevisao]=useState(0)
   useEffect(()=>{const c=new AbortController();setLoading(true);setErro('')
     api.get<DashboardData>('/superadmin/aplicador/relatorio-terceira',{signal:c.signal})
@@ -112,7 +115,7 @@ export default function TerceiraDashboardPage() {
   const agrupamento=[4,5].includes(Number(params.get('agrupamento')))?Number(params.get('agrupamento')):null
   const dados=d?filtrarAgrupamento(d,agrupamento):null
   const scope={escola:Number(params.get('escolaId'))||null,turma:Number(params.get('turmaId'))||null}
-  return <><p>Relatório geral sem estudantes informados como PAEE. <Link to="/admin/aplicador/relatorio-terceira-paee">Consultar resultados individuais PAEE</Link></p>{loading&&!d&&<div className="td-loading" role="status">Preparando os resultados da terceira avaliação…</div>}{erro&&<div className="td-error" role="alert">{erro}<button onClick={()=>setRevisao(v=>v+1)}>Tentar novamente</button></div>}
-    {dados&&<DashboardConteudo d={dados} agrupamento={agrupamento} onAgrupamento={id=>setParams(id?{agrupamento:String(id)}:{})} scope={scope} onScope={s=>{const p:Record<string,string>={};if(agrupamento)p.agrupamento=String(agrupamento);if(s.escola)p.escolaId=String(s.escola);if(s.turma)p.turmaId=String(s.turma);setParams(p)}} atualizar={()=>setRevisao(v=>v+1)} atualizando={loading}/>}
+  return <><p>Relatório geral inclui estudantes PAEE com índice individual completo de pelo menos 40 pontos. <Link to="/admin/aplicador/relatorio-terceira-paee">Consultar resultados individuais PAEE</Link></p>{loading&&!d&&<div className="td-loading" role="status">Preparando os resultados da terceira avaliação…</div>}{erro&&<div className="td-error" role="alert">{erro}<button onClick={()=>setRevisao(v=>v+1)}>Tentar novamente</button></div>}
+    {dados&&<><button type="button" className="ap-toggle" onClick={()=>setApresentacao(!apresentacao)}>{apresentacao?'Voltar ao painel detalhado':'Abrir apresentação da avaliação'}</button>{apresentacao?<ApresentacaoPercurso d={filtrarAgrupamento(d!,5)}/>:<DashboardConteudo d={dados} agrupamento={agrupamento} onAgrupamento={id=>setParams(id?{agrupamento:String(id)}:{})} scope={scope} onScope={s=>{const p:Record<string,string>={};if(agrupamento)p.agrupamento=String(agrupamento);if(s.escola)p.escolaId=String(s.escola);if(s.turma)p.turmaId=String(s.turma);setParams(p)}} atualizar={()=>setRevisao(v=>v+1)} atualizando={loading}/>}</>}
   </>
 }

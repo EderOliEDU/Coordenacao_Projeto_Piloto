@@ -8,3 +8,9 @@ export function calcularIndiceAlfabetico(linhas:{notas:(number|null)[]}[]) {
     mediaExata:completas.length?completas.reduce((s,l)=>s+l.notas.reduce<number>((a,n,i)=>a+n!*PESOS_QUESTOES[i],0),0)/completas.length:null,
     validasPorQuestao:PESOS_QUESTOES.map((_,i)=>linhas.filter(l=>l.notas[i]!==null&&Number.isFinite(l.notas[i])&&l.notas[i]!>=0&&l.notas[i]!<=100).length)}
 }
+
+/** Inclusão apenas com índice completo, sem arredondamento. */
+export function integraTurmaPaee(notas:(number|null)[]) {
+  const indice=calcularIndiceAlfabetico([{notas}]).mediaExata
+  return indice!==null && indice>=40
+}
