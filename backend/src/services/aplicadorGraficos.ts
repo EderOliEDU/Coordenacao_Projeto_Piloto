@@ -1,4 +1,4 @@
-import {calcularIndiceAlfabetico,PESOS_QUESTOES} from './indiceAlfabetico'
+import {calcularIndiceAlfabetico,integraTurmaPaee,PESOS_QUESTOES} from './indiceAlfabetico'
 import { getPgPool } from './pgPool'
 import { classificarTurmas } from './classificacaoTurmas'
 import { calcularIndiceQ1Q5, referenciasGlobaisQ1Q5, PadraoQ1Q5 } from './indiceTarefasQ1Q5'
@@ -24,7 +24,48 @@ export async function carregarGraficosAplicador(filtros: FiltrosGraficosAplicado
       JOIN public.turmas tc ON tc.id_turma=nc.id_turma
       JOIN public.escolas ec ON ec.id_escola=tc.id_escola
       WHERE nc.id_aluno=${alias}.id_aluno AND nc.paee IS TRUE AND ec.projeto='PJINSTFONI')`
-    const coorte = (alias:string) => filtros.publicoPaee ? ` AND ${filtros.publicoPaee==='excluir'?'NOT ':''}${paee(alias)}` : ''
+    // A mesma consulta e os mesmos pesos definem o limiar antes de agregar qualquer painel.
+    const sqlEscoresAlfabeticos = `
+      SELECT a.id_turma,a.id_aluno,a.id_aplicacao,b.q1,v.q2,b.q3,b.q4,b.q5,b.q6,b.q7,b.q8,l.q9
+      FROM base a
+      LEFT JOIN LATERAL (SELECT CASE WHEN count(*) FILTER(WHERE p.codigo='RIMAS')=1 THEN max(CASE WHEN p.codigo='RIMAS' THEN CASE o.codigo WHEN 'SIM' THEN 100 WHEN 'NAO' THEN 0 END END) END AS q1,
+CASE WHEN count(*) FILTER(WHERE p.codigo='CONSCIENCIA_PALAVRAS')=1 THEN max(CASE WHEN p.codigo='CONSCIENCIA_PALAVRAS' THEN CASE o.codigo WHEN 'SIM' THEN 100 WHEN 'NAO' THEN 0 END END) END AS q3,
+CASE WHEN count(*) FILTER(WHERE p.codigo='CONSCIENCIA_SILABICA')=1 THEN max(CASE WHEN p.codigo='CONSCIENCIA_SILABICA' THEN CASE o.codigo WHEN 'SIM' THEN 100 WHEN 'NAO' THEN 0 END END) END AS q4,
+CASE WHEN count(*) FILTER(WHERE p.codigo='RELACAO_LETRA_SOM')=1 THEN max(CASE WHEN p.codigo='RELACAO_LETRA_SOM' THEN CASE o.codigo WHEN 'SIM' THEN 100 WHEN 'NAO' THEN 0 END END) END AS q5,
+CASE WHEN count(*) FILTER(WHERE p.codigo='LETRAS_NUMEROS')=1 THEN max(CASE WHEN p.codigo='LETRAS_NUMEROS' THEN CASE o.codigo WHEN 'SIM' THEN 100 WHEN 'NAO' THEN 0 END END) END AS q6,
+CASE WHEN count(*) FILTER(WHERE p.codigo='ESCRITA_NOME')=1 THEN max(CASE WHEN p.codigo='ESCRITA_NOME' THEN CASE WHEN o.codigo='NAO_ESCREVE' THEN 0 WHEN o.codigo = 'SEM_APOIO' AND r.nome_escrito IN ('NOME','NOME_COMPOSTO','NOME_COMPLETO') THEN CASE WHEN o.codigo='SEM_APOIO' AND r.nome_escrito='NOME_COMPLETO' THEN 100 ELSE 0 END END END) END AS q7,
+CASE WHEN count(*) FILTER(WHERE p.codigo='NIVEL_ESCRITA')=1 THEN max(CASE WHEN p.codigo='NIVEL_ESCRITA' THEN CASE o.codigo WHEN 'NAO_ESCREVEU' THEN 0 WHEN 'PRE_ALFABETICA' THEN 0 WHEN 'ALFABETICA_PARCIAL' THEN 33 WHEN 'ALFABETICA_COMPLETA' THEN 67 WHEN 'ALFABETICA_CONSOLIDADA' THEN 100 END END) END AS q8
+        FROM public.avaliacao_aplicador_respostas r
+        JOIN public.avaliacao_aplicador_perguntas p USING(id_pergunta)
+        LEFT JOIN public.avaliacao_aplicador_opcoes o ON o.id_opcao=r.id_opcao AND o.id_pergunta=r.id_pergunta
+        WHERE r.id_aplicacao=a.id_aplicacao) b ON true
+      LEFT JOIN LATERAL (SELECT CASE WHEN count(v.acertou)>0 AND count(DISTINCT v.vogal)=count(*)
+        THEN count(*) FILTER(WHERE v.acertou IS TRUE)::float8/count(v.acertou)*100 END AS q2
+        FROM public.avaliacao_aplicador_vogais v JOIN public.avaliacao_aplicador_perguntas p USING(id_pergunta)
+        WHERE v.id_aplicacao=a.id_aplicacao AND p.codigo='ALITERACAO' AND v.vogal IN ('A','E','I','O','U')) v ON true
+      LEFT JOIN LATERAL (SELECT CASE WHEN count(*)=10 AND count(DISTINCT lr.id_palavra)=10
+        AND count(CASE lr.classificacao WHEN 'NAO_UTILIZA_SONS' THEN 0 WHEN 'UTILIZA_ALGUNS_SONS' THEN 33 WHEN 'DECODIFICA' THEN 67 WHEN 'LE_AUTONOMIA' THEN 100 WHEN 'NAO_RESPONDEU' THEN 0 END)=10
+        THEN avg(CASE lr.classificacao WHEN 'NAO_UTILIZA_SONS' THEN 0 WHEN 'UTILIZA_ALGUNS_SONS' THEN 33 WHEN 'DECODIFICA' THEN 67 WHEN 'LE_AUTONOMIA' THEN 100 WHEN 'NAO_RESPONDEU' THEN 0 END)::float8 END AS q9
+        FROM public.avaliacao_aplicador_leitura_respostas lr WHERE lr.id_aplicacao=a.id_aplicacao) l ON true
+      WHERE a.status='CONCLUIDA'
+    `
+    const paeeIncluidos = filtros.publicoPaee && filtros.unicaConcluidaPorAluno ? (await client.query(`
+      WITH base AS (
+        SELECT a.* FROM (SELECT DISTINCT ON (id_aluno) * FROM public.avaliacao_aplicador_aplicacoes
+          WHERE id_fase=$1 AND status='CONCLUIDA'
+          ORDER BY id_aluno,concluido_em DESC NULLS LAST,id_aplicacao DESC) a
+        JOIN public.turmas t USING(id_turma)
+        JOIN public.escolas e ON e.id_escola=t.id_escola
+        JOIN public.etapas et ON et.id_etapa=t.id_etapa
+        WHERE e.projeto='PJINSTFONI' AND et.projeto='PJINSTFONI' AND ${paee('a')}
+      ) ` + sqlEscoresAlfabeticos, [faseId])).rows.filter(e=>{
+        const notas=Array.from({length:9},(_,i)=>e['q'+(i+1)]===null?null:Number(e['q'+(i+1)]))
+        return integraTurmaPaee(notas)
+      }).map(e=>Number(e.id_aluno)).filter(Number.isSafeInteger) : []
+    const incluidosSql = paeeIncluidos.length ? `ARRAY[${paeeIncluidos.join(',')}]::int[]` : 'ARRAY[]::int[]'
+    const coorte = (alias:string) => filtros.publicoPaee ? (filtros.publicoPaee==='excluir'
+      ? ` AND (NOT ${paee(alias)} OR ${alias}.id_aluno=ANY(${incluidosSql}))`
+      : ` AND ${paee(alias)} AND NOT (${alias}.id_aluno=ANY(${incluidosSql}))`) : ''
     const escolas = (await client.query(`SELECT DISTINCT e.id_escola AS id,e.nome_escola AS nome
       FROM public.avaliacao_aplicador_aplicacoes a JOIN public.turmas t USING(id_turma)
       JOIN public.escolas e ON e.id_escola=t.id_escola JOIN public.etapas et ON et.id_etapa=t.id_etapa
@@ -233,30 +274,7 @@ export async function carregarGraficosAplicador(filtros: FiltrosGraficosAplicado
     })
 
     // V2: cohort comum Q1–Q9; somente médias anônimas por turma saem na resposta.
-    const escoresAlfabeticos = filtros.unicaConcluidaPorAluno ? await queryGlobal(`
-      SELECT a.id_turma,a.id_aluno,a.id_aplicacao,b.q1,v.q2,b.q3,b.q4,b.q5,b.q6,b.q7,b.q8,l.q9
-      FROM base a
-      LEFT JOIN LATERAL (SELECT CASE WHEN count(*) FILTER(WHERE p.codigo='RIMAS')=1 THEN max(CASE WHEN p.codigo='RIMAS' THEN CASE o.codigo WHEN 'SIM' THEN 100 WHEN 'NAO' THEN 0 END END) END AS q1,
-CASE WHEN count(*) FILTER(WHERE p.codigo='CONSCIENCIA_PALAVRAS')=1 THEN max(CASE WHEN p.codigo='CONSCIENCIA_PALAVRAS' THEN CASE o.codigo WHEN 'SIM' THEN 100 WHEN 'NAO' THEN 0 END END) END AS q3,
-CASE WHEN count(*) FILTER(WHERE p.codigo='CONSCIENCIA_SILABICA')=1 THEN max(CASE WHEN p.codigo='CONSCIENCIA_SILABICA' THEN CASE o.codigo WHEN 'SIM' THEN 100 WHEN 'NAO' THEN 0 END END) END AS q4,
-CASE WHEN count(*) FILTER(WHERE p.codigo='RELACAO_LETRA_SOM')=1 THEN max(CASE WHEN p.codigo='RELACAO_LETRA_SOM' THEN CASE o.codigo WHEN 'SIM' THEN 100 WHEN 'NAO' THEN 0 END END) END AS q5,
-CASE WHEN count(*) FILTER(WHERE p.codigo='LETRAS_NUMEROS')=1 THEN max(CASE WHEN p.codigo='LETRAS_NUMEROS' THEN CASE o.codigo WHEN 'SIM' THEN 100 WHEN 'NAO' THEN 0 END END) END AS q6,
-CASE WHEN count(*) FILTER(WHERE p.codigo='ESCRITA_NOME')=1 THEN max(CASE WHEN p.codigo='ESCRITA_NOME' THEN CASE WHEN o.codigo='NAO_ESCREVE' THEN 0 WHEN o.codigo = 'SEM_APOIO' AND r.nome_escrito IN ('NOME','NOME_COMPOSTO','NOME_COMPLETO') THEN CASE WHEN o.codigo='SEM_APOIO' AND r.nome_escrito='NOME_COMPLETO' THEN 100 ELSE 0 END END END) END AS q7,
-CASE WHEN count(*) FILTER(WHERE p.codigo='NIVEL_ESCRITA')=1 THEN max(CASE WHEN p.codigo='NIVEL_ESCRITA' THEN CASE o.codigo WHEN 'NAO_ESCREVEU' THEN 0 WHEN 'PRE_ALFABETICA' THEN 0 WHEN 'ALFABETICA_PARCIAL' THEN 33 WHEN 'ALFABETICA_COMPLETA' THEN 67 WHEN 'ALFABETICA_CONSOLIDADA' THEN 100 END END) END AS q8
-        FROM public.avaliacao_aplicador_respostas r
-        JOIN public.avaliacao_aplicador_perguntas p USING(id_pergunta)
-        LEFT JOIN public.avaliacao_aplicador_opcoes o ON o.id_opcao=r.id_opcao AND o.id_pergunta=r.id_pergunta
-        WHERE r.id_aplicacao=a.id_aplicacao) b ON true
-      LEFT JOIN LATERAL (SELECT CASE WHEN count(v.acertou)>0 AND count(DISTINCT v.vogal)=count(*)
-        THEN count(*) FILTER(WHERE v.acertou IS TRUE)::float8/count(v.acertou)*100 END AS q2
-        FROM public.avaliacao_aplicador_vogais v JOIN public.avaliacao_aplicador_perguntas p USING(id_pergunta)
-        WHERE v.id_aplicacao=a.id_aplicacao AND p.codigo='ALITERACAO' AND v.vogal IN ('A','E','I','O','U')) v ON true
-      LEFT JOIN LATERAL (SELECT CASE WHEN count(*)=10 AND count(DISTINCT lr.id_palavra)=10
-        AND count(CASE lr.classificacao WHEN 'NAO_UTILIZA_SONS' THEN 0 WHEN 'UTILIZA_ALGUNS_SONS' THEN 33 WHEN 'DECODIFICA' THEN 67 WHEN 'LE_AUTONOMIA' THEN 100 WHEN 'NAO_RESPONDEU' THEN 0 END)=10
-        THEN avg(CASE lr.classificacao WHEN 'NAO_UTILIZA_SONS' THEN 0 WHEN 'UTILIZA_ALGUNS_SONS' THEN 33 WHEN 'DECODIFICA' THEN 67 WHEN 'LE_AUTONOMIA' THEN 100 WHEN 'NAO_RESPONDEU' THEN 0 END)::float8 END AS q9
-        FROM public.avaliacao_aplicador_leitura_respostas lr WHERE lr.id_aplicacao=a.id_aplicacao) l ON true
-      WHERE a.status='CONCLUIDA'
-    `) : []
+    const escoresAlfabeticos = filtros.unicaConcluidaPorAluno ? await queryGlobal(sqlEscoresAlfabeticos) : []
     const indicesAlfabeticosTurmasProjeto=catalogoTurmasProjeto.map(t=>({turmaId:t.turmaId,
       ...calcularIndiceAlfabetico(escoresAlfabeticos.filter(e=>e.id_turma===t.turmaId).map(e=>({notas:Array.from({length:9},(_,i)=>e['q'+(i+1)]===null?null:Number(e['q'+(i+1)]))})))}))
 
@@ -474,7 +492,7 @@ CASE WHEN count(*) FILTER(WHERE p.codigo='NIVEL_ESCRITA')=1 THEN max(CASE WHEN p
         ORDER BY a.concluido_em DESC NULLS LAST,a.id_aplicacao DESC LIMIT 1) av ON true
       JOIN public.turmas t ON t.id_turma=coalesce(av.id_turma,nc.id_turma)
       JOIN public.escolas e ON e.id_escola=t.id_escola JOIN public.etapas et ON et.id_etapa=t.id_etapa
-      WHERE nc.paee IS TRUE AND en.projeto='PJINSTFONI'
+      WHERE nc.paee IS TRUE AND en.projeto='PJINSTFONI' AND NOT (nc.id_aluno=ANY(${incluidosSql}))
       ORDER BY nc.id_aluno,nc.atualizada_em DESC NULLS LAST,nc.id_turma
     `,[faseId])).rows.map(al=>{
       const escore=escoresAlfabeticos.find(e=>e.id_aluno===al.alunoId)

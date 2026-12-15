@@ -9,8 +9,8 @@ export default function DashboardPizza({d,item,titulo,scope}:{d:DashboardData;it
   const legenda=item==='Q1Q5'?QUESTOES.find(q=>q[0]===questao)![1]:item==='NOME_DETALHADO'?'Todas as respostas de escrita do nome':item==='NOME_COMPLETO_SEM_APOIO'?'Nome completo × outros resultados':'Todas as categorias'
   const unidade=['LEITURA_CRIANCAS','NOME_DETALHADO'].includes(codigo)?'crianças avaliadas':codigo==='LEITURA'?'leituras por palavra':codigo==='ALITERACAO'?'respostas por vogal':'respostas válidas'
   const vogais=criancasVogaisDashboard(d,scope)
-  const graficoVogais=<div aria-label="Crianças por vogal acertada">{vogais ? <>
-    <table style={{width:'100%',textAlign:'left',borderSpacing:'0 10px'}}><thead><tr><th scope="col">Resultado</th><th scope="col">Crianças</th></tr></thead><tbody>
+  const graficoVogais=<div className="td-vogais" aria-label="Crianças por vogal acertada">{vogais ? <>
+    <table><thead><tr><th scope="col">Resultado</th><th scope="col">Crianças</th></tr></thead><tbody>
       {(['A','E','I','O','U'] as const).map(v=><tr key={v}><th scope="row">Acertaram {v}</th><td>{vogais[v].toLocaleString('pt-BR')}</td></tr>)}
       <tr><th scope="row">Nenhum acerto registrado</th><td>{vogais.semAcertos.toLocaleString('pt-BR')}</td></tr>
     </tbody></table>

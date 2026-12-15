@@ -23,3 +23,10 @@ test('índice individual usa exatamente os pesos da turma e não classifica resp
  const incompleta=calcularIndiceAlfabetico([{notas:[...notas.slice(0,8),null]}])
  assert.equal(incompleta.mediaExata,null);assert.equal(incompleta.completas,0);assert.equal(incompleta.incompletas,1)
 })
+
+test('PAEE integra a turma a partir de 40 pontos completos, sem arredondar',()=>{
+ const {integraTurmaPaee}=require('../dist/services/indiceAlfabetico')
+ assert.equal(integraTurmaPaee(Array(9).fill(40)),true)
+ assert.equal(integraTurmaPaee(Array(9).fill(39.99)),false)
+ assert.equal(integraTurmaPaee(Array(9).fill(40).map((n,i)=>i===8?null:n)),false)
+})

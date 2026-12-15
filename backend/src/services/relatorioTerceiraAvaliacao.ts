@@ -109,7 +109,7 @@ export async function carregarRelatorioTerceiraAvaliacao(escolaId?: number, turm
       ...t, turma: t.turma.split(' · ')[0],
       professoras: [...new Set(d.classificacaoTurmas.filter(c => c.turmaId === t.turmaId).flatMap(c => c.professoras))],
     })),
-    exclusaoPaee: 'PAEE = Sim em qualquer fase nas escolas PJINSTFONI. Respostas preservadas.',
+    exclusaoPaee: 'PAEE com índice individual completo Q1–Q9 igual ou superior a 40 pontos incluído no relatório geral; demais permanecem no relatório individual. Respostas preservadas.',
     filtros: d.filtros, geradoEm: d.geradoEm,
     referenciasQ1Q5: d.referenciasQ1Q5,
     resumoProjeto: d.resumoProjeto,
