@@ -36,3 +36,14 @@ test('filtros incluem somente turmas que o usuário pode consultar', () => {
   const turmas = [{ id: '1', podeAbrir: true }, { id: '2', podeAbrir: false }]
   assert.equal(JSON.stringify(turmasConsultaveis(turmas)), JSON.stringify([turmas[0]]))
 })
+
+test('resume alunos concluídos, em andamento e não iniciados por vínculo', () => {
+  const completa = Object.fromEntries(questoes.map(questao => [questao.id, 0]))
+  const alunos = [
+    { respostas: completa, observacao: '' },
+    { respostas: { nome: 0 }, observacao: '' },
+    { respostas: {}, observacao: '' }
+  ]
+  assert.equal(JSON.stringify(modulo.exports.resumirAlunos(alunos)), JSON.stringify({ total: 3, concluidas: 1, andamento: 1, naoIniciadas: 1 }))
+  assert.equal(JSON.stringify(modulo.exports.resumirAlunos([])), JSON.stringify({ total: 0, concluidas: 0, andamento: 0, naoIniciadas: 0 }))
+})

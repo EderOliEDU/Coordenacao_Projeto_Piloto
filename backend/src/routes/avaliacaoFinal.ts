@@ -127,6 +127,34 @@ async function podeConsultarTurma(cpf: string, ano: number, turma: number) {
     OR EXISTS (SELECT 1 FROM public.atribuicao_professor ap WHERE ap.id_turma=t.id_turma AND regexp_replace(ap.cpf_professor::text,'[^0-9]','','g')=$2))`, [turma,cpf])).rowCount)
 }
 
+router.get('/relatorio/resultados', rotaAsync(async (req: AuthRequest, res: Response) => {
+  const ano = anoFormulario(req.query.ano), cpf = getAuthenticatedCpf(req)
+  if (!ano) return res.status(400).json({ error: 'Informe um ano letivo válido.' })
+  const perfis = await perfisFormulario(cpf)
+  if (!perfis.superadmin && !perfis.aplicador && !perfis.coordenador && !perfis.professor) return res.status(403).json({ error: 'Usuário sem acesso aos formulários.' })
+  const resultado = await getPgPool().query(`SELECT t.id_turma::text AS id, e.id_escola::text AS "escolaId", e.nome_escola AS escola,
+    COALESCE((SELECT string_agg(trim(etapa_multi.descricao), ' e ' ORDER BY etapa_multi.id_etapa)
+      FROM public.etapas etapa_multi WHERE etapa_multi.id_etapa IN (multi.id_etapa_1,multi.id_etapa_2,multi.id_etapa_3,multi.id_etapa_4,multi.id_etapa_5)),trim(et.descricao)) AS etapa,
+    COALESCE(NULLIF(trim(t.letra_turma::text),''),CASE WHEN t.id_multi_etapa IS NOT NULL THEN 'Multietapa' END) AS turma, t.turno,
+    COALESCE(docentes.nomes,ARRAY[]::text[]) AS professores, COALESCE(estudantes.alunos,'[]'::json) AS alunos
+    FROM public.turmas t JOIN public.escolas e ON e.id_escola=t.id_escola
+    LEFT JOIN public.etapas et ON et.id_etapa=t.id_etapa LEFT JOIN public.multietapas multi ON multi.id_multi_etapa=t.id_multi_etapa
+    LEFT JOIN public.avaliacao_final_responsaveis responsavel ON responsavel.id_turma=t.id_turma AND responsavel.ano=$1
+    LEFT JOIN LATERAL (SELECT array_agg(DISTINCT COALESCE(NULLIF(trim(p.profissional_nome_social::text),''),NULLIF(trim(p.profissional_nome::text),'')) ORDER BY COALESCE(NULLIF(trim(p.profissional_nome_social::text),''),NULLIF(trim(p.profissional_nome::text),'')))
+      FILTER (WHERE COALESCE(NULLIF(trim(p.profissional_nome_social::text),''),NULLIF(trim(p.profissional_nome::text),'')) IS NOT NULL) AS nomes
+      FROM public.atribuicao_professor ap JOIN public.professores p ON regexp_replace(p.profissional_cpf::text,'[^0-9]','','g')=regexp_replace(ap.cpf_professor::text,'[^0-9]','','g') WHERE ap.id_turma=t.id_turma) docentes ON true
+    LEFT JOIN LATERAL (SELECT json_agg(json_build_object('id',a.id_aluno::text,'nome',a.nome,
+      'respostas',COALESCE(r.respostas,'{}'::jsonb) - 'observacao','observacao',COALESCE(r.respostas->>'observacao','')) ORDER BY a.nome,a.id_aluno) AS alunos
+      FROM public.enturmacao_aluno ea JOIN public.alunos a ON a.id_aluno=ea.id_aluno
+      LEFT JOIN public.avaliacao_final_respostas r ON r.ano=$1 AND r.id_turma=ea.id_turma AND r.id_aluno=ea.id_aluno
+      WHERE ea.id_turma=t.id_turma AND ${alunoDoQuinto}) estudantes ON true
+    WHERE ${turmaIncluiQuinto} AND ($3::boolean OR ($4::boolean AND responsavel.cpf_aplicador=$2)
+      OR EXISTS (SELECT 1 FROM public.usuarios_acessos u WHERE u.cpf_usuario=$2 AND u.projeto IN ('PJAVAFINAL','PJINSTFONI') AND u.ativo=true AND u.perfil='COORDENADOR' AND u.id_escola=t.id_escola)
+      OR EXISTS (SELECT 1 FROM public.atribuicao_professor ap WHERE ap.id_turma=t.id_turma AND regexp_replace(ap.cpf_professor::text,'[^0-9]','','g')=$2))
+    ORDER BY e.nome_escola,t.letra_turma,t.turno,t.id_turma`, [ano,cpf,perfis.superadmin,perfis.aplicador])
+  return res.json(resultado.rows)
+}))
+
 router.get('/formulario/turmas/:id/alunos', rotaAsync(async (req: AuthRequest, res: Response) => {
   const ano = anoFormulario(req.query.ano), turma = Number(req.params.id)
   if (!ano || !Number.isSafeInteger(turma) || turma <= 0) return res.status(400).json({ error: 'Ano ou turma inválidos.' })

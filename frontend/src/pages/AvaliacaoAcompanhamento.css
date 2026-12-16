@@ -30,6 +30,16 @@
   background: #fff;
 }
 
+.acompanhamento-cartao {
+  margin-bottom: 16px;
+}
+
+.acompanhamento-nota {
+  color: #526b7d;
+  font-size: .9rem;
+  line-height: 1.5;
+}
+
 .acompanhamento-resumo {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
